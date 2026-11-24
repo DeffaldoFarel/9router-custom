@@ -326,6 +326,16 @@ Catatan: rilis upstream diberi tag **v0.5.119**, tetapi `package.json` upstream 
 
 ---
 
+### 22. Merge bersih (upstream v0.5.123)
+
+Merge v0.5.119 → v0.5.123 berjalan **tanpa konflik**. Seluruh fitur custom tetap utuh — verifikasi 18/18 keep-checks lolos, 142 file JS tervalidasi (esbuild untuk JSX, `node --check` untuk sisanya).
+
+Fitur upstream baru: Gemini 4 Hydrogen + identitas Kiro IDE 1.4.154, GPT 6.2 Sol & Astra (Codex), provider OpenDesign Go & DeepRelay, ElevenLabs TTS live model list, NVIDIA embedding live models, REA allow prompt toggle, bump toolchain Next + node-forge + vitest.
+
+Catatan tag: upstream me-*force-move* tag `v0.5.119` ke commit "Bump version" (`d1970ac9`). Tag lokal di fork menunjuk commit lama (`1855aa44`), sehingga `git fetch --tags` memunculkan peringatan `would clobber existing tag`. Merge tetap memakai `upstream/master`, jadi tidak berdampak pada kode.
+
+---
+
 ## Planned Features
 
 _Belum ada fitur lain yang direncanakan._
