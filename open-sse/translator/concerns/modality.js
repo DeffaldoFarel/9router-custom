@@ -1,6 +1,6 @@
 // Strip multimodal content blocks a model cannot read, BEFORE translation.
-// Driven by getCapabilitiesForModel: vision/audioInput/pdf. Replaces removed
-// media with a short text placeholder so messages never become empty.
+// Driven by getCapabilitiesForModel: vision/audioInput/pdf/videoInput. Replaces
+// removed media with a short text placeholder so messages never become empty.
 import { FORMATS } from "../formats.js";
 
 // Placeholder text inserted where a media block was removed.
@@ -9,12 +9,14 @@ const PLACEHOLDER_CURRENT = {
   vision: "[image omitted: model has no vision support]",
   audioInput: "[audio omitted: model has no audio support]",
   pdf: "[file omitted: model has no document support]",
+  videoInput: "[video omitted: model has no video support]",
 };
 // Earlier turns: neutral (a combo may route to a different model each turn).
 const PLACEHOLDER_PREV = {
   vision: "[Previous image omitted from context.]",
   audioInput: "[Previous audio omitted from context.]",
   pdf: "[Previous file omitted from context.]",
+  videoInput: "[Previous video omitted from context.]",
 };
 const ph = (cap, isLast) => (isLast ? PLACEHOLDER_CURRENT : PLACEHOLDER_PREV)[cap];
 
@@ -32,8 +34,24 @@ function capForOpenAIBlock(block) {
   const t = block?.type;
   if (t === "image_url" || t === "image") return "vision";
   if (t === "input_audio" || t === "audio_url") return "audioInput";
-  if (t === "file") return "pdf";
+  if (t === "video_url" || t === "video" || t === "input_video") return "videoInput";
+  if (t === "file" || t === "input_file") {
+    // A video file (mime video/* or file_id of an uploaded video) needs
+    // videoInput, not pdf — sniff the mime first, fall back to pdf.
+    if (isVideoFileBlock(block)) return "videoInput";
+    return "pdf";
+  }
   return null;
+}
+
+// True when a file/input_file block carries video (data-URI mime video/*).
+// file_id references cannot be resolved locally, so they stay generic.
+function isVideoFileBlock(block) {
+  const data = block?.file?.file_data ?? block?.video_url ?? null;
+  if (typeof data === "string" && /^data:video\//i.test(data)) return true;
+  const url = typeof block?.file?.url === "string" ? block.file.url : null;
+  if (url && /^data:video\//i.test(url)) return true;
+  return false;
 }
 
 // Claude content block -> required capability.
@@ -92,7 +110,7 @@ function stripClaude(body, caps) {
   });
 }
 
-// OpenAI Responses input[].content[] (input_image / input_file).
+// OpenAI Responses input[].content[] (input_image / input_file / input_video).
 function stripResponses(body, caps) {
   if (!Array.isArray(body.input)) return;
   const last = body.input.length - 1;
@@ -100,7 +118,18 @@ function stripResponses(body, caps) {
     if (!Array.isArray(item.content)) return;
     const removed = new Set();
     item.content = item.content.filter((b) => {
-      const cap = b?.type === "input_image" ? "vision" : b?.type === "input_file" ? "pdf" : null;
+      // Video parts: input_video blocks, or input_file blocks referencing an
+      // uploaded video. A file_id alone carries no mime, so treat ANY input_file
+      // as video-eligible too when the model has videoInput (Meta's Files API
+      // videos are referenced exactly this way). Only strip when the model
+      // lacks BOTH pdf and videoInput for file blocks.
+      if (b?.type === "input_video") {
+        if (caps.videoInput === false) { removed.add("videoInput"); return false; }
+        return true;
+      }
+      const cap = b?.type === "input_image" ? "vision"
+        : b?.type === "input_file" ? (caps.videoInput === true ? "videoInput" : "pdf")
+        : null;
       if (cap && caps[cap] === false) { removed.add(cap); return false; }
       return true;
     });
@@ -135,7 +164,7 @@ function stripGeminiParts(contents, caps) {
 export function stripUnsupportedModalities(body, sourceFormat, caps) {
   if (!body || !caps) return false;
   // Fast exit: model supports everything we'd strip.
-  if (caps.vision !== false && caps.audioInput !== false && caps.pdf !== false) return false;
+  if (caps.vision !== false && caps.audioInput !== false && caps.pdf !== false && caps.videoInput !== false) return false;
 
   switch (sourceFormat) {
     case FORMATS.OPENAI:

@@ -80,7 +80,8 @@ export function openaiResponsesToOpenAIRequest(model, body, stream, credentials)
         pendingToolResults = [];
       }
 
-      // Convert content: input_text → text, output_text → text, input_image → image_url
+      // Convert content: input_text → text, output_text → text, input_image → image_url,
+      // input_video → video_url, input_file(file_id) → file block
       const content = Array.isArray(item.content)
         ? item.content.map(c => {
           if (c.type === RESPONSES_ITEM.INPUT_TEXT) return { type: OPENAI_BLOCK.TEXT, text: c.text };
@@ -88,6 +89,24 @@ export function openaiResponsesToOpenAIRequest(model, body, stream, credentials)
           if (c.type === RESPONSES_ITEM.INPUT_IMAGE) {
             const url = c.image_url || c.file_id || "";
             return { type: OPENAI_BLOCK.IMAGE_URL, image_url: { url, detail: c.detail || "auto" } };
+          }
+          // Responses input_video → Chat video_url. Meta's Chat Completions
+          // accepts { type: "video_url", video_url: { url } } for inline
+          // data-URI/public video (verified live 200 OK on api.meta.ai).
+          if (c.type === RESPONSES_ITEM.INPUT_VIDEO) {
+            const url = c.video_url || (typeof c.file_id === "string" && /^data:video\//i.test(c.file_id) ? c.file_id : "");
+            if (url) return { type: OPENAI_BLOCK.VIDEO_URL, video_url: { url } };
+            if (c.file_id) return { type: OPENAI_BLOCK.FILE, file: { file_id: c.file_id } };
+            return { type: OPENAI_BLOCK.TEXT, text: "[video omitted: no video URL or file_id]" };
+          }
+          // Responses input_file (file_id from Files API, or inline file_data)
+          // → Chat file block. A bare file_id stays a file reference; inline
+          // data passes through. Video mimes keep the videoInput capability.
+          if (c.type === RESPONSES_ITEM.INPUT_FILE) {
+            if (c.file_id) return { type: OPENAI_BLOCK.FILE, file: { file_id: c.file_id } };
+            if (c.file_data) return { type: OPENAI_BLOCK.FILE, file: { file_data: c.file_data, filename: c.filename } };
+            if (c.video_url) return { type: OPENAI_BLOCK.VIDEO_URL, video_url: { url: c.video_url } };
+            return c;
           }
           return c;
         })
@@ -377,6 +396,30 @@ export function openaiToOpenAIResponsesRequest(model, body, stream, credentials)
               return { type: RESPONSES_ITEM.INPUT_IMAGE, image_url: url, detail: c.image_url?.detail || "auto" };
             }
             if (c.type === RESPONSES_ITEM.INPUT_IMAGE) return c;
+            // Convert Chat Completions video_url → Responses API input_video.
+            // Meta's video docs: input_video carries video_url (public/data-URI URL)
+            // or file_id (Files API upload). Chat Completions sends
+            // { type: "video_url", video_url: { url: "..." } }.
+            if (c.type === OPENAI_BLOCK.VIDEO_URL || c.type === RESPONSES_ITEM.INPUT_VIDEO || c.type === "video") {
+              const videoUrl = typeof c.video_url === "string" ? c.video_url : c.video_url?.url;
+              const out = { type: RESPONSES_ITEM.INPUT_VIDEO };
+              if (videoUrl) out.video_url = videoUrl;
+              if (c.file_id) out.file_id = c.file_id;
+              if (c.fps != null) out.fps = c.fps;
+              return out;
+            }
+            // Convert Chat Completions file/video file → Responses API input_file.
+            // A file block whose mime is video/* (video embedded in chat) maps to
+            // input_file with the same file payload — the Files-API input_file
+            // shape also carries video referenced by file_id.
+            if (c.type === OPENAI_BLOCK.FILE && c.file) {
+              if (c.file.file_id) return { type: RESPONSES_ITEM.INPUT_FILE, file_id: c.file.file_id };
+              if (typeof c.file.file_data === "string" && /^data:video\//i.test(c.file.file_data)) {
+                return { type: RESPONSES_ITEM.INPUT_FILE, file_id: null, video_url: c.file.file_data };
+              }
+              return { type: RESPONSES_ITEM.INPUT_FILE, ...c.file };
+            }
+            if (c.type === RESPONSES_ITEM.INPUT_FILE) return c;
             // Serialize any unknown type (tool_use, tool_result, thinking, etc.) as text
             const text = c.text || c.content || JSON.stringify(c);
             return { type: contentType, text: typeof text === "string" ? text : JSON.stringify(text) };

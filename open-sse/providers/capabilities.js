@@ -722,7 +722,11 @@ export const PATTERN_CAPABILITIES = [
 
 
   // ── OpenCode Free Muse Spark (multimodal text+image; OpenAI Responses reasoning supports up to xhigh) ─
-  { pattern: "*muse*spark*",    caps: { vision: true, reasoning: true, thinkingFormat: "openai", contextWindow: 1048576, maxOutput: 131072 } },
+  // Meta video understanding: muse-spark reads input_video (data-URI/public URL)
+  // or input_file by file_id (Files API upload, purpose=user_data). Both need
+  // videoInput+pdf here so modality.js keeps the blocks and combo.js routes them
+  // to the muse provider instead of the vision/audio capacity adapter.
+  { pattern: "*muse*spark*",    caps: { vision: true, pdf: true, videoInput: true, reasoning: true, thinkingFormat: "openai", contextWindow: 1048576, maxOutput: 131072 } },
   // ── Others ───────────────────────────────────────────────────────
   { pattern: "*hunyuan*",       caps: { reasoning: true, thinkingFormat: "hunyuan", contextWindow: 262144, maxOutput: 262144 } },
   { pattern: "hy3*",            caps: { reasoning: true, thinkingFormat: "hunyuan", contextWindow: 262144, maxOutput: 262144 } },

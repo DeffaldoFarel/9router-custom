@@ -336,6 +336,22 @@ Catatan tag: upstream me-*force-move* tag `v0.5.119` ke commit "Bump version" (`
 
 ---
 
+### 23. Video input end-to-end (custom, belum ada di upstream v0.5.123)
+
+Upstream hanya mendeteksi video tanpa pernah meneruskannya: satu-satunya referensi `video_url`/`input_video` di seluruh tree adalah pendeteksi kapabilitas di `open-sse/services/combo.js:145`. Akibatnya semua jalur video gagal diam-diam — `video_url` dibuang `filterToOpenAIFormat`, `input_file` (Files API `file_id`) di-strip sebagai `pdf`, dan blok video jatuh ke fallback "serialize as text" yang bikin model ngarang (terbukti live: GLM-5.3 dan Meta menjawab deskripsi video yang salah dari prompt 24 MB). Issue upstream #3962 mengonfirmasi pola yang sama di provider lain ("9router silently drops the video_url part").
+
+Patch ini (5 file, tanpa perubahan API publik):
+
+1. `open-sse/translator/schema/blocks.js` — tambah `OPENAI_BLOCK.VIDEO_URL`, `RESPONSES_ITEM.INPUT_FILE` + `INPUT_VIDEO` (sebelumnya tidak dideklarasikan); masukkan `video_url` ke `VALID_OPENAI_CONTENT_TYPES`/`VALID_OPENAI_MESSAGE_TYPES` agar tidak dibuang.
+2. `open-sse/translator/concerns/modality.js` — `capForOpenAIBlock` mengenali `video_url`/`video`/`input_video` → `videoInput`, dan `file`/`input_file` bermime `video/*` → `videoInput` (bukan `pdf`); `stripResponses` mempertahankan `input_video`, dan `input_file` dianggap video-eligible bila model punya `videoInput` (file_id Files API tidak membawa mime); tambah placeholder `[video omitted: ...]`; fast-exit mencakup `videoInput`.
+3. `open-sse/translator/request/openai-responses.js` — dua arah: Responses→Chat memetakan `input_video` → `video_url` dan `input_file` → blok `file`; Chat→Responses memetakan `video_url` → `input_video` dan `file` → `input_file`. Cara pakai yang terbukti live: `/v1/responses` + `input_video` base64 + `"store": false` (Meta menolak body ~30 MB bila `store=true`), atau `input_file` + `file_id` (upload Files API `purpose=user_data`).
+4. `open-sse/providers/capabilities.js:725` — pola `*muse*spark*` menjadi `vision:true, pdf:true, videoInput:true` supaya blok video/file lolos strip dan capacity adapter tidak me-reroute ke `ag/`/`oc/`.
+5. Batasan yang disengaja: `cmc/` (CommandCode `/alpha/generate`) tetap tanpa video — protokolnya hanya mengenal part `text | image | tool-call | tool-result`, dan CommandCode kini menolak pemanggilan non-CLI ("Proxy use detected... will result in account ban"). Translator `openai-to-commandcode.js` tidak diubah.
+
+Verifikasi lokal: `node --check` lolos untuk keempat file JS; uji logika `stripResponses`/`stripOpenAI`/mapping dua arah memastikan blok video bertahan untuk model ber-`videoInput:true` dan tetap di-strip (dengan placeholder) untuk model teks.
+
+---
+
 ## Planned Features
 
 _Belum ada fitur lain yang direncanakan._
