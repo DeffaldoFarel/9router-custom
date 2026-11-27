@@ -63,6 +63,20 @@ function remoteImageMimeType(url) {
   return DEFAULT_IMAGE_MIME;
 }
 
+// Best-effort mime for a remote video URL (Gemini fileData needs one).
+// Extension sniff, default video/mp4 — same convention as the image helper.
+function remoteVideoMimeType(url) {
+  let pathname;
+  try { pathname = new URL(url).pathname.toLowerCase(); }
+  catch { return "video/mp4"; }
+  if (pathname.endsWith(".mp4")) return "video/mp4";
+  if (pathname.endsWith(".mov") || pathname.endsWith(".quicktime")) return "video/quicktime";
+  if (pathname.endsWith(".webm")) return "video/webm";
+  if (pathname.endsWith(".mkv")) return "video/x-matroska";
+  if (pathname.endsWith(".avi")) return "video/x-msvideo";
+  return "video/mp4";
+}
+
 // Convert OpenAI content to Gemini parts
 export function convertOpenAIContentToParts(content) {
   const parts = [];
@@ -89,6 +103,22 @@ export function convertOpenAIContentToParts(content) {
         parts.push({
           fileData: { fileUri: item.image_url.url, mimeType: remoteImageMimeType(item.image_url.url) }
         });
+      } else if (item.type === OPENAI_BLOCK.VIDEO_URL) {
+        // Meta/OpenAI-standard video block → Gemini inline/file data.
+        // Data-URI (base64 or URL-encoded) becomes inlineData; a public URL
+        // becomes fileData. Same mime-sniff convention as the image/file
+        // branches above (data: -> before comma).
+        const vurl = typeof item.video_url === "string" ? item.video_url : item.video_url?.url;
+        if (typeof vurl === "string" && vurl.startsWith("data:")) {
+          const commaIndex = vurl.indexOf(",");
+          if (commaIndex !== -1) {
+            const mimeType = vurl.substring(5, commaIndex).split(";")[0] || "video/mp4";
+            const data = vurl.substring(commaIndex + 1);
+            parts.push({ inlineData: { mime_type: mimeType, data: data } });
+          }
+        } else if (typeof vurl === "string" && (vurl.startsWith("http://") || vurl.startsWith("https://"))) {
+          parts.push({ fileData: { fileUri: vurl, mimeType: remoteVideoMimeType(vurl) } });
+        }
       } else if (item.type === OPENAI_BLOCK.INPUT_AUDIO && item.input_audio?.data) {
         const format = item.input_audio.format || "wav";
         const mimeType = format === "mp3" ? "audio/mpeg" : `audio/${format}`;

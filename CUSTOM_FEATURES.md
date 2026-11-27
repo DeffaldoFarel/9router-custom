@@ -350,6 +350,15 @@ Patch ini (5 file, tanpa perubahan API publik):
 
 Verifikasi lokal: `node --check` lolos untuk keempat file JS; uji logika `stripResponses`/`stripOpenAI`/mapping dua arah memastikan blok video bertahan untuk model ber-`videoInput:true` dan tetap di-strip (dengan placeholder) untuk model teks.
 
+**Lanjutan 23b — jalur Claude/Antigravity (provider `ag/`).** Jalur `openai→antigravity` memakai envelope Claude (`openai-to-claude.js` → `wrapInCloudCodeEnvelopeForClaude` di `openai-to-gemini.js`), dan `getContentBlocksFromMessage()` hanya mengenal `text`/`image`/`file(PDF)` — blok `video_url` gugur diam-diam sebelum sampai ke `contents`, sehingga model menjawab "no video attached" (terbukti live di `ag/gemini-4-hydrogen`, padahal `prompt_tok` 2355 menunjukkan base64 terkirim). Tambahan patch:
+
+6. `open-sse/translator/schema/blocks.js` — tambah `CLAUDE_BLOCK.VIDEO = "video"` (ekstensi Meta untuk Messages API; publik Anthropic belum punya blok video).
+7. `open-sse/translator/request/openai-to-claude.js` — `getContentBlocksFromMessage()`: `video_url` (data-URI → base64 source, URL publik → url source, `file_id` → marker) dan `file` bermime `video/*` kini dipetakan ke blok Claude `{type:"video"}`; PDF tetap ke `document`.
+8. `open-sse/translator/request/openai-to-gemini.js` — `wrapInCloudCodeEnvelopeForClaude()`: blok Claude `video`/`image` dikonversi ke `inlineData`/`fileData` Gemini (sebelumnya hanya `text`/`functionCall`/`functionResponse` yang diteruskan; image pun ikut diperbaiki di sini).
+9. `open-sse/translator/formats/gemini.js` — `convertOpenAIContentToParts()`: cabang `video_url` → `inlineData` (data-URI) / `fileData` (URL publik) dengan helper `remoteVideoMimeType()`; jalur Gemini langsung (`ag/gemini-*` non-Claude) ikut tertutup.
+
+Catatan: klaim `videoInput:true` untuk varian `inf/*` tidak akurat — InferHub menolak eksplisit 400 *"model does not accept video input"* untuk `inf/gemini-4-hydrogen`. Itu masalah data katalog, bukan translator, dan tidak diubah di sini.
+
 ---
 
 ## Planned Features

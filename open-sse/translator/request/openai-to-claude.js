@@ -285,6 +285,8 @@ function getContentBlocksFromMessage(msg, toolNameMap = new Map()) {
           blocks.push({ type: CLAUDE_BLOCK.IMAGE, source: part.source });
         } else if (part.type === OPENAI_BLOCK.FILE && part.file) {
           // OpenAI file block -> Claude document (PDF only; Claude rejects other mimes).
+          // Video files (mime video/*) -> Claude video block (base64 source +
+          // media_type + optional fps for Antigravity envelope conversion).
           const fileData = part.file.file_data;
           const parsed = parseDataUri(fileData);
           if (parsed && parsed.mimeType === "application/pdf") {
@@ -292,6 +294,36 @@ function getContentBlocksFromMessage(msg, toolNameMap = new Map()) {
               type: CLAUDE_BLOCK.DOCUMENT,
               source: { type: "base64", media_type: parsed.mimeType, data: parsed.base64 }
             });
+          } else if (parsed && parsed.mimeType.startsWith("video/")) {
+            const videoBlock = {
+              type: CLAUDE_BLOCK.VIDEO,
+              source: { type: "base64", media_type: parsed.mimeType, data: parsed.base64 }
+            };
+            if (part.fps != null) videoBlock.fps = part.fps;
+            blocks.push(videoBlock);
+          } else if (part.file.file_id && typeof part.file.filename === "string" && /\.mp4$/i.test(part.file.filename)) {
+            // File-id reference without inline bytes: keep a video marker so the
+            // Antigravity envelope stage can resolve it; never silently drop.
+            blocks.push({ type: CLAUDE_BLOCK.VIDEO, source: { type: "file_id", file_id: part.file.file_id, media_type: "video/mp4" } });
+          }
+        } else if (part.type === OPENAI_BLOCK.VIDEO_URL || part.type === "video" || part.type === "input_video") {
+          // OpenAI-standard video block -> Claude video block.
+          // data: URIs become base64 source; public URLs become url source.
+          const vurl = typeof part.video_url === "string" ? part.video_url : part.video_url?.url;
+          if (typeof vurl === "string" && vurl) {
+            const parsed = parseDataUri(vurl);
+            const videoBlock = { type: CLAUDE_BLOCK.VIDEO, source: null };
+            if (parsed) {
+              videoBlock.source = { type: "base64", media_type: parsed.mimeType, data: parsed.base64 };
+            } else if (vurl.startsWith("http://") || vurl.startsWith("https://")) {
+              videoBlock.source = { type: "url", url: vurl };
+            }
+            if (videoBlock.source) {
+              if (part.fps != null) videoBlock.fps = part.fps;
+              blocks.push(videoBlock);
+            }
+          } else if (part.file_id) {
+            blocks.push({ type: CLAUDE_BLOCK.VIDEO, source: { type: "file_id", file_id: part.file_id, media_type: "video/mp4" } });
           }
         }
       }

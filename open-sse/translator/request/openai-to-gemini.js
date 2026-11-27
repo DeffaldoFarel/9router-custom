@@ -420,6 +420,24 @@ function wrapInCloudCodeEnvelopeForClaude(model, claudeRequest, credentials = nu
         for (const block of msg.content) {
           if (block.type === CLAUDE_BLOCK.TEXT) {
             parts.push({ text: block.text });
+          } else if (block.type === CLAUDE_BLOCK.IMAGE) {
+            // Claude image block -> Gemini inlineData/fileData.
+            const src = block.source || {};
+            if (src.type === "base64" && src.data) {
+              parts.push({ inlineData: { mime_type: src.media_type || "image/png", data: src.data } });
+            } else if (src.type === "url" && src.url) {
+              parts.push({ fileData: { fileUri: src.url, mimeType: "image/png" } });
+            }
+          } else if (block.type === CLAUDE_BLOCK.VIDEO) {
+            // Claude video block (custom patch) -> Gemini inline/file data.
+            // Same shape the Gemini API documents for video: inlineData with
+            // video/* mime for base64, fileData for a hosted URI.
+            const src = block.source || {};
+            if (src.type === "base64" && src.data) {
+              parts.push({ inlineData: { mime_type: src.media_type || "video/mp4", data: src.data } });
+            } else if (src.type === "url" && src.url) {
+              parts.push({ fileData: { fileUri: src.url, mimeType: src.media_type || "video/mp4" } });
+            }
           } else if (block.type === CLAUDE_BLOCK.TOOL_USE) {
             const cachedSig = block.id ? getGeminiThoughtSignatureSync(block.id, credentials?._clientSessionId, model) : null;
             const callSig = cachedSig || (!firstToolUseSeen ? signature : undefined);

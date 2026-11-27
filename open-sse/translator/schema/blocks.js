@@ -22,6 +22,7 @@ export const COMMANDCODE_BLOCK = {
 export const CLAUDE_BLOCK = {
   TEXT: "text",
   IMAGE: "image",
+  VIDEO: "video",
   DOCUMENT: "document",
   TOOL_USE: "tool_use",
   TOOL_RESULT: "tool_result",
