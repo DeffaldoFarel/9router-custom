@@ -699,6 +699,7 @@ export default function APIPageClient({ machineId }) {
   };
 
   // Save a key's access (restricted flag + allow list).
+  // Resolves to null on success, or an error message for the caller to show.
   const handleUpdateKeyAccess = async (id, access) => {
     try {
       const res = await fetch(`/api/keys/${id}`, {
@@ -709,11 +710,13 @@ export default function APIPageClient({ machineId }) {
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.key) {
         setKeys(prev => prev.map(k => k.id === id ? { ...k, access: data.key.access } : k));
-      } else {
-        console.log("Error updating key access:", data.error || res.status);
+        return null;
       }
+      console.log("Error updating key access:", data.error || res.status);
+      return typeof data.error === "string" ? data.error : `Could not save access settings (${res.status}).`;
     } catch (error) {
       console.log("Error updating key access:", error);
+      return "Could not reach the server. Access settings were not saved.";
     }
   };
 
@@ -1145,12 +1148,12 @@ export default function APIPageClient({ machineId }) {
                   <KeyAccessControls
                     apiKey={key}
                     onChange={(access) => handleUpdateKeyAccess(key.id, access)}
-                    onRequestRestrict={() => setConfirmState({
-                      title: "Restrict API Key",
-                      message: `Restrict API key "${key.name}"?\n\nIt will only be able to call the combos and models you add. Until you add one, it can call nothing.`,
+                    onRequestUnrestrict={(count) => setConfirmState({
+                      title: "Remove Restriction",
+                      message: `Remove the restriction on API key "${key.name}"?\n\nIt will be able to call any combo or model again, and its list of ${count} allowed ${count === 1 ? "entry" : "entries"} will be cleared.`,
                       onConfirm: async () => {
                         setConfirmState(null);
-                        handleUpdateKeyAccess(key.id, { restricted: true, allow: key.access?.allow || [] });
+                        handleUpdateKeyAccess(key.id, { restricted: false, allow: [] });
                       }
                     })}
                   />

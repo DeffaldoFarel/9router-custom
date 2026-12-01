@@ -361,6 +361,23 @@ Catatan: klaim `videoInput:true` untuk varian `inf/*` tidak akurat — InferHub 
 
 ---
 
+### 24. UX restrict access per key (custom, menimpa komponen upstream)
+
+`KeyAccessControls.js` (upstream) dirombak tanpa mengubah API/engine:
+
+- Panel per key dengan badge status selalu terlihat: *All models allowed* / *Restricted · N allowed* / *Restricted · nothing allowed*.
+- Menyalakan "Restrict access" langsung membuka picker (tanpa dialog konfirmasi); key baru disimpan sebagai restricted setelah entri pertama dipilih, jadi tidak pernah terkunci total tanpa sengaja.
+- Konfirmasi dipindah ke arah sebaliknya: melepas batasan saat daftar berisi entri (daftar akan dikosongkan).
+- Simpan optimistic dan berurutan, dengan spinner, pesan error inline, dan rollback saat gagal (`handleUpdateKeyAccess` kini mengembalikan pesan error, bukan hanya `console.log`).
+- Bug fix: "select all/deselect all" di picker kini memakai `onSelectBatch`/`onDeselectBatch` (sebelumnya hanya satu entri yang tersimpan karena state basi + PUT berulang).
+- Chip dilipat setelah 8 entri (`+N more`); batas 200 entri dicek di klien.
+
+#### File yang Dimodifikasi
+
+`src/app/(dashboard)/dashboard/endpoint/components/KeyAccessControls.js`, `src/app/(dashboard)/dashboard/endpoint/EndpointPageClient.js`
+
+---
+
 ## Planned Features
 
 _Belum ada fitur lain yang direncanakan._
