@@ -378,6 +378,21 @@ Catatan: klaim `videoInput:true` untuk varian `inf/*` tidak akurat — InferHub 
 
 ---
 
+### 25. Flag `REQUEST_DETAILS_REDACT` untuk panel Request Details (custom)
+
+Upstream (`8a527fec`) mengganti `request`/`providerRequest`/`providerResponse`/`response` di `/api/usage/request-details` dengan `{ redacted: true }` tanpa opsi untuk mematikannya. Patch ini menambah env flag:
+
+- `REQUEST_DETAILS_REDACT=false` mengembalikan payload apa adanya. **Fail-closed**: hanya literal `false` (tanpa peduli huruf besar/kecil) yang mematikan redact; kosong, `0`, `no`, typo, atau tidak diset tetap redact.
+- Logika dipindah ke `src/lib/requestDetailsRedaction.js` (route hanya memanggilnya) agar diff terhadap upstream kecil dan bisa dites langsung; `tests/unit/request-details-redaction.test.js` kini mengimpor helper asli, bukan salinan.
+- Payload tetap dipotong saat disimpan (`OBSERVABILITY_MAX_JSON_SIZE`, KB, default 5): field lebih besar jadi `_truncated` + pratinjau 200 karakter, jadi naikkan nilainya untuk request panjang.
+- Keamanan: dengan flag ini mati, siapa pun yang bisa membuka dashboard dapat membaca semua prompt dan respons. Jangan dipakai bila dashboard terbuka lewat tunnel/Tailscale tanpa login.
+
+#### File yang Dimodifikasi
+
+`src/app/api/usage/request-details/route.js`, `src/lib/requestDetailsRedaction.js` (baru), `tests/unit/request-details-redaction.test.js`, `.env.example`
+
+---
+
 ## Planned Features
 
 _Belum ada fitur lain yang direncanakan._

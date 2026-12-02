@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getRequestDetails } from "@/lib/usageDb";
+import { redactRequestDetails, shouldRedactRequestDetails } from "@/lib/requestDetailsRedaction";
 
 /**
  * GET /api/usage/request-details
@@ -53,17 +54,12 @@ export async function GET(request) {
     // wholesale lets any dashboard-authenticated user (or, if requireLogin is
     // disabled, anyone) read every user's conversation history. Keep the
     // metadata (model, tokens, latency, status) but drop message content.
-    const redactedDetails = (result.details || []).map((d) => {
-      const redacted = { ...d };
-      for (const key of ["request", "providerRequest", "providerResponse", "response"]) {
-        if (redacted[key] !== undefined) {
-          redacted[key] = { redacted: true };
-        }
-      }
-      return redacted;
-    });
-
-    return NextResponse.json({ ...result, details: redactedDetails });
+    // Custom: REQUEST_DETAILS_REDACT=false (explicit, fail-closed) returns the
+    // payloads as stored, for a private dashboard only.
+    if (!shouldRedactRequestDetails()) {
+      return NextResponse.json(result);
+    }
+    return NextResponse.json({ ...result, details: redactRequestDetails(result.details) });
   } catch (error) {
     console.error("[API] Failed to get request details:", error);
     return NextResponse.json(

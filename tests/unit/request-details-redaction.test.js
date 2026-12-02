@@ -1,18 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-// Mirror the redaction logic from src/app/api/usage/request-details/route.js
-// so we can test it in isolation.
-function redactDetails(details) {
-  return (details || []).map((d) => {
-    const redacted = { ...d };
-    for (const key of ["request", "providerRequest", "providerResponse", "response"]) {
-      if (redacted[key] !== undefined) {
-        redacted[key] = { redacted: true };
-      }
-    }
-    return redacted;
-  });
-}
+import { redactRequestDetails as redactDetails, shouldRedactRequestDetails } from "@/lib/requestDetailsRedaction.js";
 
 describe("request-details redaction", () => {
   it("removes conversation payloads but keeps metadata", () => {
@@ -52,3 +40,22 @@ describe("request-details redaction", () => {
     expect(out.latency).toEqual({ total: 100 });
   });
 });
+
+describe("REQUEST_DETAILS_REDACT flag (custom)", () => {
+  it("redacts by default", () => {
+    expect(shouldRedactRequestDetails({})).toBe(true);
+    expect(shouldRedactRequestDetails({ REQUEST_DETAILS_REDACT: "" })).toBe(true);
+  });
+
+  it("only an explicit false turns redaction off (case/space tolerant)", () => {
+    expect(shouldRedactRequestDetails({ REQUEST_DETAILS_REDACT: "false" })).toBe(false);
+    expect(shouldRedactRequestDetails({ REQUEST_DETAILS_REDACT: " FALSE " })).toBe(false);
+  });
+
+  it("fails closed on anything else", () => {
+    for (const v of ["true", "0", "no", "off", "flase", "1"]) {
+      expect(shouldRedactRequestDetails({ REQUEST_DETAILS_REDACT: v })).toBe(true);
+    }
+  });
+});
+
