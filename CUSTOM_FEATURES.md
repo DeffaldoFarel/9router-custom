@@ -401,6 +401,61 @@ Fitur upstream baru: Reconnect untuk refresh koneksi OAuth in-place, filter pyte
 
 ---
 
+### 27. Flag vision/video/file untuk GLM-5.4 (custom, diajukan ke upstream #5995)
+
+Pola `*glm-5.4*` upstream (commit `25ec5b68`) hanya mendeklarasikan reasoning/thinking — tanpa `vision`/`videoInput`/`pdf`. Akibatnya `stripUnsupportedModalities` membuang `image_url`/`video_url` sebelum request diteruskan ke InferHub, dan request multimodal gagal diam-diam.
+
+Terbukti live (2026-12-06): `zai/glm-5.4` langsung ke InferHub menjawab image (kotak kuning "HELLO VISION 123" + lingkaran hijau) dan video (color-bar test pattern + timecode) dengan benar, sedangkan via `inf/glm-5.4` / `inf/zai/glm-5.4` prompt menyusut ke ~40/32 token dan model menjawab "I have no vision/video support". Repro lokal terhadap `modality.js` repo ini mengonfirmasi strip-nya (`[image/video omitted: model has no ... support]`).
+
+Patch (commit `73ddadfa`, deploy blue-green 2026-12-06): pattern `*glm-5.4*` menjadi `vision:true, videoInput:true, pdf:true` (cermin entry `glm-5.3-flash` yang sudah proven). Terverifikasi publik: `/v1/models` kini `vision/videoInput/pdf: true` untuk kedua id, probe image 1069 token dan video 253 token lolos dengan jawaban benar.
+
+Upstream PR: [decolua/9router#5995](https://github.com/decolua/9router/pull/5995) — flag yang sama + test `tests/unit/glm54-capabilities.test.js` (assert multimodal, 9/9 lolos). Dibuka dari fork resmi `DeffaldoFarel/9router` (branch `upstream-pr/glm54-vision`) karena repo `-custom` tercatat standalone di GitHub, bukan fork, sehingga PR cross-repo langsung ditolak 422.
+
+#### File yang Dimodifikasi
+
+`open-sse/providers/capabilities.js`
+
+---
+
+### 28. Manual Config tanpa CLI terinstall (guard `installed` dilonggarkan)
+
+ToolCard upstream hanya membuka panel konfigurasi bila `status?.installed` — di server/VPS (mis. `tencentvps1`) yang CLI-nya tidak terinstall lokal, panel Manual Config ikut terkunci padahal user justru butuh generate file settings untuk endpoint remote.
+
+Patch custom: syarat render panel dilonggarkan dari `status?.installed` menjadi `status` (status object tetap ada meski `installed:false`), sedangkan aksi tulis-ke-disk (`Apply`, `Reset`, `clearActiveModel`, tampilan "Current configured") tetap diguard `status.installed`. Hasilnya: endpoint selector + model picker + Manual Config modal selalu bisa dibuka; tombol yang menulis file lokal hanya aktif bila CLI benar-benar terinstall.
+
+Berlaku konsisten di ±10 card: `ClaudeToolCard`, `CodexToolCard`, `OpenCodeToolCard` (+ rapihan wording + hapus install guide inline yang duplikat modal), `HermesToolCard` (Apply/Reset dibungkus `hermesStatus.installed`), `ClineToolCard`, `CoworkToolCard`, `KiloToolCard`, `DroidToolCard`, `JcodeToolCard`, `OpenClawToolCard`, `DeepSeekTuiToolCard`, `CopilotToolCard`.
+
+#### File yang Dimodifikasi
+
+`src/app/(dashboard)/dashboard/cli-tools/components/{Claude,Codex,OpenCode,Hermes,Cline,Cowork,Kilo,Droid,Jcode,OpenClaw,DeepSeekTui,Copilot}ToolCard.js`
+
+---
+
+### 29. Peningkatan kecil UX dashboard (custom)
+
+- **`ApiKeySelect.js`** — label opsi key menjadi `name (key)` bila key punya nama, sehingga key mudah dibedakan tanpa menghafal prefix.
+- **`BaseUrlSelect.js`** — opsi `current` (origin window aktif, label "Current Network") agar dashboard yang dibuka via LAN/tunnel/Tailscale langsung menunjuk endpoint yang benar; fallback `currentUrl || value` saat normalisasi.
+- **`OpenCodeToolCard.js`** — wording panel "CLI not detected" diperjelas (arahkan ke Manual Config) + install guide inline yang duplikat modal dihapus.
+- **Filter `isActive !== 0`** — konvensi "SQLite `0` = inactive" dari fitur noAuth toggle (poin 1) diterapkan konsisten di semua filter koneksi/key: `BasicChatPageClient`, `MitmPageClient`, `translator send/translate routes`, `api/providers` (noAuth tidak wajib key), `auth.js` (provider yang di-disable eksplisit me-return null), `ConnectionRow`/`ConnectionsCard`, media example cards, `models/test/ping`.
+
+#### File yang Dimodifikasi
+
+`src/app/(dashboard)/dashboard/cli-tools/components/ApiKeySelect.js`, `src/app/(dashboard)/dashboard/cli-tools/components/BaseUrlSelect.js`, `src/app/(dashboard)/dashboard/basic-chat/BasicChatPageClient.js`, `src/app/(dashboard)/dashboard/mitm/MitmPageClient.js`, `src/app/api/translator/send/route.js`, `src/app/api/translator/translate/route.js`, `src/app/api/providers/route.js`, `src/sse/services/auth.js`, `src/app/(dashboard)/dashboard/providers/[id]/ConnectionRow.js`, `src/app/(dashboard)/dashboard/providers/components/ConnectionsCard.js`, media example cards (Embedding/Generic/Stt/Tts), `src/app/api/models/test/ping.js`
+
+---
+
+### 30. Tooling & infra pendukung (sekali-pakai / test)
+
+- **`scripts/migrate-allowed-models-to-access.mjs`** — migrasi data satu-kali (v0.5.99): konversi pola wildcard `allowedModels` custom menjadi upstream `accessRestricted`/`accessAllow` (exact list dari `/v1/models` live). Idempotent, jalan di VPS dengan plain node. Dipakai saat migrasi key `Fandy` (lihat poin 1).
+- **`add_prop.py`** — injeksi massal `allowedModelsFilter={allowedModelsFilter}` ke semua `ModelSelectModal` di ToolCard (dipakai saat fitur Allowed Model per API Key masih custom, sebelum dihapus di v0.5.99).
+- **`fix_cards.py`** — injeksi massal pola Option A (strict reset + `isModelAllowed`) ke 11 ToolCard (era yang sama dengan `add_prop.py`; keduanya arsip historis, fitur terkait sudah diganti upstream access control).
+- **`src/lib/db/driver.js` + `src/lib/localDb.js`** — export `closeAdapter()` agar test (`model-routing.test.js`) bisa menutup koneksi SQLite antar-case tanpa handle bocor.
+- **`src/shared/components/FontsLoadedEffect.js`** (baru) — tambah class `fonts-loaded` setelah `document.fonts.ready` agar tidak ada flash font saat dashboard dimuat.
+- **`tests/__baseline__/`** — `current.json` + `verify-no-regression.mjs` diperbarui mengikuti perubahan di atas.
+- **`README.md` / `.env.example` / `start.sh` / `cli/cli.js` / `scripts/translate-readme.js`** — badge/link fork di README, dokumentasi env untuk flag redaction (lihat poin 25), selebihnya mode-only/no-op.
+
+---
+
 ## Planned Features
 
 _Belum ada fitur lain yang direncanakan._
