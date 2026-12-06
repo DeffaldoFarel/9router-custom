@@ -393,6 +393,14 @@ Upstream (`8a527fec`) mengganti `request`/`providerRequest`/`providerResponse`/`
 
 ---
 
+### 26. Merge bersih (upstream v0.5.128)
+
+Merge v0.5.123 → v0.5.128 berjalan **tanpa konflik**. Seluruh fitur custom tetap utuh — verifikasi 21/21 keep-checks lolos (18 fitur noAuth/TestAll/AutoPing/keyAccess + 3 patch custom: redaction flag, redaction helper, passthrough live catalog), 125 file JS tervalidasi (esbuild untuk JSX, `node --check` untuk sisanya).
+
+Fitur upstream baru: Reconnect untuk refresh koneksi OAuth in-place, filter pytest & go test RTK, Jev System One (opencode-go), GLM-5.4 (1M konteks, thinking tidak bisa dimatikan), seed zai-org/GLM-5.4 untuk Combo selector, Kiro `/v1/responses` fallback, Claude billing sesuai harga publik (models.dev), fix Ollama NDJSON streaming, Firecrawl scrape v2, bump Next 16.1.1 → 16.4.6.
+
+---
+
 ## Planned Features
 
 _Belum ada fitur lain yang direncanakan._
