@@ -456,6 +456,18 @@ Berlaku konsisten di ±10 card: `ClaudeToolCard`, `CodexToolCard`, `OpenCodeTool
 
 ---
 
+### 31. Merge (upstream v0.5.131) — patch GLM-5.4 resmi masuk upstream
+
+Merge v0.5.128 → v0.5.131. **Satu konflik**, di `open-sse/providers/capabilities.js`: patch custom `73ddadfa` (poin 27) dan commit upstream `1c6051a9` menambahkan baris `*glm-5.4*` yang **identik** (`vision:true, videoInput:true, pdf:true`), hanya komentar yang berbeda. Diselesaikan dengan mengambil komentar versi upstream (kanonik) + catatan bahwa patch ini berasal dari fork. Fitur tidak berubah sedikit pun.
+
+Artinya **PR #5995 sudah di-merge upstream** — poin 27 kini sepenuhnya milik upstream dan tidak perlu dirawat lagi di fork.
+
+Fitur upstream baru: Grok speech synthesis & file transcription (xAI), provider web search **Desearch**, GLM-5.4 image/video/document resmi, custom model menampilkan caps yang dideklarasikan user di picker bertipe, fallback back-off untuk wording quota baru, cap keep-alive + replay socket basi di proxy dispatcher, fix STT Gemini Live wire protocol, fix Tailscale `pgrep` self-match.
+
+Verifikasi: 22/22 keep-checks lolos (termasuk GLM-5.4 multimodal), 69 file JS valid.
+
+---
+
 ## Planned Features
 
 _Belum ada fitur lain yang direncanakan._
