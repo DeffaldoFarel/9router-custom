@@ -19,7 +19,7 @@ const COLLAPSED_CHIPS = 8;
 const NO_ENTRIES = [];
 const lower = (value) => String(value).toLowerCase();
 
-export default function KeyAccessControls({ apiKey, onChange, onRequestUnrestrict }) {
+export default function KeyAccessControls({ apiKey, onChange, onRequestUnrestrict, inline = false }) {
   const serverRestricted = apiKey.access?.restricted ?? false;
   const serverAllow = apiKey.access?.allow ?? NO_ENTRIES;
   const access = useMemo(() => ({ restricted: serverRestricted, allow: serverAllow }), [serverRestricted, serverAllow]);
@@ -150,15 +150,15 @@ export default function KeyAccessControls({ apiKey, onChange, onRequestUnrestric
   if (restricted && allow.length === 0) {
     badge = { icon: "block", text: "Restricted · nothing allowed", cls: "border-orange-500/30 bg-orange-500/10 text-orange-500" };
   } else if (restricted) {
-    badge = { icon: "lock", text: `Restricted · ${allow.length} allowed`, cls: "border-primary/30 bg-primary/10 text-primary" };
+    badge = { icon: "lock", text: `Restricted · ${allow.length} allowed`, cls: "border-brand-500/30 bg-brand-500/10 text-primary" };
   } else if (pendingRestrict) {
-    badge = { icon: "lock_clock", text: "Pick at least one to restrict", cls: "border-dashed border-primary/40 text-primary" };
+    badge = { icon: "lock_clock", text: "Pick at least one to restrict", cls: "border-dashed border-brand-500/40 text-primary" };
   } else {
     badge = { icon: "lock_open", text: "All models allowed", cls: "border-black/10 text-text-muted dark:border-white/10" };
   }
 
   return (
-    <div className="mt-2 rounded-lg border border-black/5 bg-black/[0.02] p-2 dark:border-white/5 dark:bg-white/[0.02]" data-testid="key-access">
+    <div className={`${inline ? "" : "mt-2 "}rounded-lg border border-black/5 bg-black/[0.02] p-2 dark:border-white/5 dark:bg-white/[0.02]`} data-testid="key-access">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${badge.cls}`}>
           <span className="material-symbols-outlined leading-none" style={{ fontSize: "14px" }}>{badge.icon}</span>
@@ -178,7 +178,7 @@ export default function KeyAccessControls({ apiKey, onChange, onRequestUnrestric
             <span className="text-xs text-orange-500">This key can call nothing. Add a combo or model to let it through.</span>
           )}
           {visibleChips.map((entry) => (
-            <span key={entry} className="flex items-center gap-1 rounded-xl border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-xs text-text-main">
+            <span key={entry} className="flex items-center gap-1 rounded-xl border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-mono text-xs text-text-main">
               {entry}
               <button
                 type="button"
@@ -204,7 +204,7 @@ export default function KeyAccessControls({ apiKey, onChange, onRequestUnrestric
           <button
             type="button"
             onClick={openPicker}
-            className="flex items-center gap-0.5 rounded-xl border border-dashed border-black/10 px-2 py-0.5 text-xs font-medium text-primary hover:border-primary/50 dark:border-white/10"
+            className="flex items-center gap-0.5 rounded-xl border border-dashed border-black/10 px-2 py-0.5 text-xs font-medium text-primary hover:border-brand-500/50 dark:border-white/10"
           >
             <span className="material-symbols-outlined leading-none" style={{ fontSize: "14px" }}>add</span>
             Add combo or model
@@ -248,4 +248,5 @@ KeyAccessControls.propTypes = {
   onChange: PropTypes.func.isRequired,
   // Called with the allow-list size when the user switches restriction off while entries exist.
   onRequestUnrestrict: PropTypes.func.isRequired,
+  inline: PropTypes.bool,
 };

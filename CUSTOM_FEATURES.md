@@ -423,6 +423,8 @@ ToolCard upstream hanya membuka panel konfigurasi bila `status?.installed` — d
 
 Patch custom: syarat render panel dilonggarkan dari `status?.installed` menjadi `status` (status object tetap ada meski `installed:false`), sedangkan aksi tulis-ke-disk (`Apply`, `Reset`, `clearActiveModel`, tampilan "Current configured") tetap diguard `status.installed`. Hasilnya: endpoint selector + model picker + Manual Config modal selalu bisa dibuka; tombol yang menulis file lokal hanya aktif bila CLI benar-benar terinstall.
 
+**Status: dipensiunkan di merge v0.6.1 (lihat poin 32)** — upstream kini mengirim pola yang sama (banner "not detected" + tombol Manual Config), jadi guard longgar milik fork tidak dirawat lagi. Catatan di bawah adalah riwayat implementasi.
+
 Berlaku konsisten di ±10 card: `ClaudeToolCard`, `CodexToolCard`, `OpenCodeToolCard` (+ rapihan wording + hapus install guide inline yang duplikat modal), `HermesToolCard` (Apply/Reset dibungkus `hermesStatus.installed`), `ClineToolCard`, `CoworkToolCard`, `KiloToolCard`, `DroidToolCard`, `JcodeToolCard`, `OpenClawToolCard`, `DeepSeekTuiToolCard`, `CopilotToolCard`.
 
 #### File yang Dimodifikasi
@@ -433,8 +435,8 @@ Berlaku konsisten di ±10 card: `ClaudeToolCard`, `CodexToolCard`, `OpenCodeTool
 
 ### 29. Peningkatan kecil UX dashboard (custom)
 
-- **`ApiKeySelect.js`** — label opsi key menjadi `name (key)` bila key punya nama, sehingga key mudah dibedakan tanpa menghafal prefix.
-- **`BaseUrlSelect.js`** — opsi `current` (origin window aktif, label "Current Network") agar dashboard yang dibuka via LAN/tunnel/Tailscale langsung menunjuk endpoint yang benar; fallback `currentUrl || value` saat normalisasi.
+- **`ApiKeySelect.js`** — label opsi key menjadi `name (key)` bila key punya nama, sehingga key mudah dibedakan tanpa menghafal prefix. **Dipensiunkan v0.6.1**: upstream menulis ulang komponen ini menjadi modal picker yang sudah menampilkan `nama · key tersamarkan`.
+- **`BaseUrlSelect.js`** — opsi `current` (origin window aktif, label "Current Network") agar dashboard yang dibuka via LAN/tunnel/Tailscale langsung menunjuk endpoint yang benar; fallback `currentUrl || value` saat normalisasi. **Dipertahankan v0.6.1** meski upstream menulis ulang komponen jadi modal picker: opsi `current` di-inject ulang di dalam `buildOptions()`.
 - **`OpenCodeToolCard.js`** — wording panel "CLI not detected" diperjelas (arahkan ke Manual Config) + install guide inline yang duplikat modal dihapus.
 - **Filter `isActive !== 0`** — konvensi "SQLite `0` = inactive" dari fitur noAuth toggle (poin 1) diterapkan konsisten di semua filter koneksi/key: `BasicChatPageClient`, `MitmPageClient`, `translator send/translate routes`, `api/providers` (noAuth tidak wajib key), `auth.js` (provider yang di-disable eksplisit me-return null), `ConnectionRow`/`ConnectionsCard`, media example cards, `models/test/ping`.
 
@@ -465,6 +467,27 @@ Artinya **PR #5995 sudah di-merge upstream** — poin 27 kini sepenuhnya milik u
 Fitur upstream baru: Grok speech synthesis & file transcription (xAI), provider web search **Desearch**, GLM-5.4 image/video/document resmi, custom model menampilkan caps yang dideklarasikan user di picker bertipe, fallback back-off untuk wording quota baru, cap keep-alive + replay socket basi di proxy dispatcher, fix STT Gemini Live wire protocol, fix Tailscale `pgrep` self-match.
 
 Verifikasi: 22/22 keep-checks lolos (termasuk GLM-5.4 multimodal), 69 file JS valid.
+
+---
+
+### 32. Merge (upstream v0.6.1) — upstream menyerap fitur Manual Config, KeyAccessControls tetap milik fork
+
+Merge v0.5.131 → v0.6.1 (30 commit upstream). **16 file konflik**, hampir semuanya berasal dari restyle "liquid glass" upstream di dashboard CLI-tools + endpoint.
+
+**Diserap upstream (fitur fork dipensiunkan):**
+- **Poin 28 (Manual Config tanpa CLI terinstall)** — upstream v0.6.1 mengirim pola setara di semua ToolCard: blok `{!checking && status && !status.installed && (...)}` berisi banner "… not detected locally" + tombol **Manual Config** bergaya kuning, lalu panel konfigurasi penuh digerbangi `status?.installed`. Keputusan: **seluruh 12 ToolCard dikembalikan byte-identik ke upstream** (`Claude`, `Codex`, `Kilo`, `GenericCli`, `Cline`, `Cowork`, `DeepSeekTui`, `Droid`, `Hermes`, `Jcode`, `OpenClaw`, `OpenCode`, `Copilot`) — guard longgar fork dibuang karena fiturnya sudah tersedia lewat banner. Ini juga memperbaiki bug kecil: gate `status.installed` versi fork di `CopilotToolCard` **selalu false** (status Copilot tak punya field `installed`), sehingga Apply/Reset tak pernah muncul; di `ClaudeToolCard` variabel `showInstallGuide` jadi tak terpakai setelah blok install guide dihapus.
+- **`ApiKeySelect.js`** — upstream menulis ulang jadi modal picker (`nama · key tersamarkan`), menggantikan `<select>` lama; patch label fork tidak relevan lagi.
+- **`providers/page.js`** — toggle enable/disable provider kini overlay absolut di sisi kanan card (`absolute right-3 top-1/2`), menggantikan toggle inline fork di dalam card.
+- **`EndpointPageClient.js`** — `KeyAccessControls` dipindah upstream ke baris footer key dengan prop `inline`; blok lama di kolom nama dihapus (resolusi konflik: buang blok fork, ambil markup tombol delete baru upstream).
+
+**Tetap milik fork (re-apply ke struktur baru upstream):**
+- **`KeyAccessControls.js`** — versi fork dipertahankan utuh (badge status `All models / Restricted · N allowed`, optimistic save + spinner, `pendingRestrict` agar key tak terkunci sebelum ada entri, chip collapse `+N more`, `KEY_ACCESS_MAX_ENTRIES`, pesan error). Ditambah dari upstream: prop `inline` (class `mt-2` hanya saat tidak inline) dan rename kelas `primary/*` → `brand-500/*`. Kontrak prop tetap `onRequestUnrestrict` (konfirmasi saat melepas restriksi); upstream `onRequestRestrict` tidak dipakai karena jalur "nyalakan toggle" fork sudah membuka picker dan baru menyimpan `restricted:true` setelah entri pertama dipilih — proteksi yang sama, tanpa dialog.
+- **`BaseUrlSelect.js`** — opsi `current` (origin window aktif, "Current Network") di-inject di `buildOptions()` pada versi modal picker upstream.
+- **`ModelSelectModal.js`** — konflik import berulang dari kelas v0.5.131: upstream menambah `translate` dari `@/i18n/runtime`, fork butuh `liveModelCaps`. Digabung keduanya (commit fix `3dfcf360` tidak boleh hilang).
+
+**Verifikasi:** 27 keep-check lolos (2 needle di tabel skill perlu dikoreksi: `CompatibleModelsSection` ada di `[id]/` bukan `[id]/components/`, dan `modality.js` memakai literal `"input_video"` bukan konstanta `INPUT_VIDEO`), gate import-resolution bersih (0 temuan nyata; 18 hit awal semuanya dynamic import / arrow lokal / `useState`), 131 file JSX lolos esbuild dan 66 file JS lolos `node --check`. Delta yang masih tersisa di area CLI-tools setelah merge: hanya `BaseUrlSelect.js` (opsi `current`) dan `ToolDetailClient.js` (konvensi `isActive !== 0`).
+
+**Fitur upstream baru:** per-key usage limit & expiry (`KeyLimitFields`/`KeyLimitStatus`, `/api/keys/[id]` PUT selektif per-field sehingga `access` aman), edit nama/note key, recovery lock 429 Claude & Codex dari usage endpoint, provider **Google AI Ultra plan** (`open-sse/executors/google-ai-plan.js`), MiniMax M4 + live model discovery, OpenCode Console sign-in, i18n combos/token-saver, dan perbaikan SSE buffering JSON.
 
 ---
 
