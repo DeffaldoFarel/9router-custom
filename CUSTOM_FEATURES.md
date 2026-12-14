@@ -491,6 +491,18 @@ Merge v0.5.131 → v0.6.1 (30 commit upstream). **16 file konflik**, hampir semu
 
 ---
 
+### 33. Merge (upstream v0.6.2) — merge bersih, tidak ada fitur fork yang tersentuh
+
+Merge v0.6.1 → v0.6.2 (17 commit upstream, 82 file, +3772/−220, 16 file baru). **Nol konflik.** Hanya 2 file yang tersentuh kedua sisi (`providers/[id]/page.js`, `ProviderLimits/index.js`) dan keduanya auto-merge bersih dengan delta fork utuh: konvensi `conn.isActive !== false && conn.isActive !== 0` pada tombol Import Qoder, dan entri `antigravity: "antigravityAutoPing"` di `AUTO_PING_SETTINGS_KEYS` + `AUTO_PING_TOOLTIPS` + state `autoPingConfigs`.
+
+**Verifikasi:** 25 keep-check lolos (semua needle tabel skill, termasuk `CLAUDE_BLOCK.VIDEO` yang memang berupa definisi di `schema/blocks.js`, bukan pemakaian), 55/55 file deviasi fork masih berbeda dari upstream (tidak ada fitur yang hilang diam-diam), gate import-resolution bersih (0 temuan nyata; hit `get`/`find`/`error`/`warn` semuanya method call atau dynamic import), 50 file JS lolos `node --check` dan 27 file JSX lolos esbuild.
+
+**Test:** 32 file / 87 test gagal di baseline (pre-merge) → 32 file / **55** test gagal setelah merge, dengan **daftar file gagal identik** — jadi tidak ada regresi baru, malah 32 test membaik. Penyebabnya: mock `open-sse/providers/shared.js` di `tests/unit/quota-auto-ping.test.js` diubah menjadi partial mock (`importOriginal`) plus override, karena upstream menambah export baru (`CLAUDE_CODE_ENTRYPOINT`, `OPENCODE_CONSOLE_OAUTH`, `CLAUDE_CLI_VERSION` naik ke 2.1.337) yang tidak ada di mock lama sehingga seluruh 33 test di file itu gagal saat import. Sisa 1 test yang masih gagal (`alternates models when resetAt slides`) **sudah gagal sama persis sebelum merge**: assertion mengharapkan model `""`, sedangkan `sendAntigravityPing` memakai `selectedModel || providerConfig.pingModel` sehingga entri kosong jatuh ke `gemini-3-flash`. Perilaku kode sengaja dipertahankan; assertion belum diubah. Kegagalan lain yang tersisa bersifat environment/upstream: snapshot `golden-url-header` masih menuliskan `9Router/0.5.104` (upstream juga gagal di HEAD-nya sendiri), plus test live/OAuth yang butuh jaringan.
+
+**Fitur upstream baru:** provider **ChatGPT plan** (`cgt`, sign-in browser + retry `invalid_grant`), **OpenDesign Go** device sign-in + Control Key/Workspace ID di kartu kuota, Google AI Plan menampilkan allowance bulanan, Codex GPT 6.3 Astra (+varian 1m, identitas client 0.177.1) dan failover antrean 4 menit, Cursor AgentService lewat proxy + import/refresh sesi IDE + model Grok 4.7–3/Composer 2.5, Kimi memisahkan key Moonshot Platform, Kiro menerjemahkan reasoning effort [OI] jadi thinking budget, Ollama menjaga UTF-8 multi-byte lintas chunk, MiniMax (China) `MiniMax-M3.1-Flash`, fix onboarding project Antigravity. Catatan: upstream **menghapus provider WorkBuddy** (`d762f71a`) — fork tidak punya referensi WorkBuddy sama sekali, jadi tidak ada yang perlu dirapikan.
+
+---
+
 ## Planned Features
 
 _Belum ada fitur lain yang direncanakan._
