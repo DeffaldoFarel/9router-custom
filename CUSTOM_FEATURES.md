@@ -503,6 +503,25 @@ Merge v0.6.1 → v0.6.2 (17 commit upstream, 82 file, +3772/−220, 16 file baru
 
 ---
 
+### 34. Merge (upstream v0.6.3) — editor key jadi draft-state upstream, satu guard fork tersisa di switch scope
+
+Merge v0.6.2 → v0.6.3 (11 commit upstream, 67 file, +2198/−1064). **5 file konflik.** Commit terbesarnya `44296e78 feat(endpoint): simplify API key editor and model access controls` menulis ulang editor API key di sekitar **draft state**: file baru `keyAccessDraft.js` (`updateSelection`, `keyEditPatch`), `KeyAccessControls.js` diganti segmented control All/Selected + satu tombol Save, ditambah `KeyAccessSummary` (label ringkas di baris key) dan `KeyEditor.module.css`, dan `EndpointPageClient.js` menyimpan nama/note/limits/access dalam **satu PUT** (`handleSaveKeyEdit` + `keyEditPatch`) — tidak ada lagi PATCH per-perubahan.
+
+**Diserap/dipensiunkan dari fork (item 32-legacy):** seluruh lapisan optimistic-save fork di `KeyAccessControls` (`handleUpdateKeyAccess`, `pendingRestrict`, badge status, chip collapse `+N more`, prop `inline`, kontrak `onRequestUnrestrict`) **dibuang** — arsitektur draft upstream menggantikannya secara struktural (satu PUT per save, jadi bahaya kehilangan konfirmasi per-perubahan dan drift optimistic tidak lagi ada). Di `EndpointPageClient.js` blok kolom-nama lama dihapus, diganti label `Model scope:` + `KeyAccessSummary` di footer row; section cURL Test (`generatedCurl`/`cleanGeneratedCurl`) beserta modal `Select Model for cURL Test` **tetap utuh**.
+
+**Tetap milik fork:** satu safeguard di segmented switch `KeyAccessControls.js` — `onChange={(scope) => onChange({ ...access, restricted: scope === "selected", allow: access.allow })}` dibuat eksplisit plus komentar blok kontraknya, sehingga beralih kembali ke "All models" tidak pernah menghancurkan allow-list di draft dan tidak ada jalur yang bisa meninggalkan key `restricted` tapi kosong (PATCH server tetap menulis objek access yang kanonik).
+
+**Konflik lain yang diselesaikan dengan menggabungkan kedua sisi:**
+- `CompatibleModelsSection.js` — upstream mengganti prop `testStatus` menjadi `testResult {ok}`; body lama masih mengonsumsi `testStatus` (5 pemakaian) dan call site masih melewatkan `isQueue={testQueue.includes(id) && testingModelId !== id}`. Resolusi: signature menerima `testResult` **dan** `isQueue`, baris pemetaan `const testStatus = testResult ? (testResult.ok ? "ok" : "error") : null` dipertahankan. Menghapus baris itu akan menghilangkan ikon hourglass antrean secara diam-diam.
+- `src/app/api/providers/route.js` — upstream memindahkan `APIKEY_PROVIDERS` ke `providers.js` dan menghapusnya dari `config.js`, tetapi `config.js` hasil merge (yang dipertahankan fork dan masih dipakai tree lain) tetap mengekspornya. Import fork dari `@/shared/constants/config` dipertahankan; memakai baris import upstream verbatim akan membuat `APIKEY_PROVIDERS[provider]` undefined. Aturan: pasangan import harus cocok dengan file yang **mendefinisikan** simbol di tree hasil merge, bukan di tree upstream saja.
+- `src/app/api/models/test/ping.js` — guard fork `isActive !== 0` digabung sebagai konjungsi ketiga dengan guard upstream (`k.isActive !== false && k.isActive !== 0 && k.key`), plus fallback loop `isRestrictedKeyModelAllowed` upstream dipertahankan. Guard-guard itu saling menegaskan, tidak saling menggantikan.
+
+**Verifikasi:** 35/35 keep-check lolos (termasuk needle arsitektur baru `KeyAccessSummary`, `keyEditPatch`, `allow: access.allow`), gate syntax esbuild JSX lolos untuk 54 file berubah, dan tidak ada marker konflik tersisa. Tiga snapshot translator (`golden-url-header`, `golden-verbose` ×2) tercatat `M` di working tree dengan diff **line-ending saja** (CRLF↔LF, konten identik terhadap HEAD) — file hasil generate, dibersihkan dengan `git checkout -- tests/translator/__snapshots__/` sebelum merge agar merge dimulai dari keadaan bersih; v0.6.3 datang dengan churn CRLF murni pada ketiganya. Deploy di VPS v0.6.3 (`10cc26f0`): green terverifikasi versi 0.6.3, gate key `Fandy` allowed 200 / denied 403 di green, publik, dan blue hasil promosi; push ke `origin/main` (`e52bc76d..10cc26f0`) lolos **tanpa** GH013 — blokir push protection bersifat per-commit, dan commit v0.6.3 tidak membawa secret baru, jadi bundle deploy tidak diperlukan kali ini.
+
+**Fitur upstream baru:** editor API key draft-state (di atas), header CommandCode dari `OPENCODE_CONSOLE_OAUTH`, font ikon material-symbols lokal (`src/app/fonts/material-symbols-outlined.woff2` + `scripts/build-icon-font.mjs`) menggantikan CDN, `DeferredGoogleAnalytics`, settings route baru (`/api/settings` +39 baris), dan perbaikan grouping/sorting usage.
+
+---
+
 ## Planned Features
 
 _Belum ada fitur lain yang direncanakan._
