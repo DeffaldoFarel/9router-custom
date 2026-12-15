@@ -6,44 +6,7 @@ Dokumentasi fitur custom, perbaikan (fixes), dan penyesuaian (adjustments) yang 
 
 ## 🚀 Custom Features
 
-### 1. Allowed Model per API Key
-
-**Status:** 🗑️ Removed (v0.5.99 migration) — digantikan oleh **upstream Per-Key Access Control**
-
-Fitur ini sudah dihapus penuh dari codebase custom dan digantikan sistem resmi upstream yang setara (`d8c585fb`, ada sejak upstream v0.5.99): kolom `accessRestricted`/`accessAllow` di tabel `apiKeys`, UI **KeyAccessControls** di halaman Endpoint, dan gate `enforceKeyAccess` di seluruh handler `/v1/*` (chat, embeddings, STT, TTS, image, search, video, systemone).
-
-#### Perbedaan Perilaku yang Perlu Diketahui
-
-| Aspek | Custom lama (dihapus) | Upstream (aktif) |
-|-------|----------------------|------------------|
-| Pattern | Wildcard `*`, `provider/*`, `__none__` | Exact list combo/model saja |
-| Key unrestricted | `allowedModels: []` | `restricted: false` |
-| Response ditolak | 404 "Model not found" | 403 "not allowed to use model" |
-| Model baru dari provider | Otomatis tercakup oleh `provider/*` | Harus ditambahkan manual ke allow list |
-
-#### Migrasi Data Key `Fandy`
-
-Pattern lama `["ag/*","kr/*","inf/*"]` dikonversi menjadi exact allow list di `access.allow` (restricted = true). Isi konkritnya diambil dari `/v1/models` pada saat migrasi. Key lain yang `allowedModels`-nya kosong tidak perlu tindakan apa pun — keduanya unrestricted secara default.
-
-Kolom `allowedModels` tetap ada di database (tidak dihapus) sebagai arsip historis dan tidak lagi dibaca oleh kode.
-
-#### File yang Dikembalikan ke Upstream
-
-- `src/sse/handlers/chat.js`, `src/sse/services/model.js`
-- `src/app/api/v1/models/route.js`, `src/app/api/v1/models/[...model]/route.js`, `src/app/api/v1beta/models/route.js`
-- `src/app/api/keys/route.js`, `src/app/api/keys/[id]/route.js`
-- `src/lib/db/repos/apiKeysRepo.js`, `src/lib/db/schema.js`
-- `src/shared/components/ModelSelectModal.js`, `src/shared/components/index.js`
-
-#### File yang Dihapus
-
-- `src/lib/modelMatcher.js`, `src/shared/components/DualColumnModelPicker.js`, `src/shared/components/ApiKeyModelAccessModal.js`
-- `src/shared/hooks/useModelGrouping.js`, `src/lib/db/migrations/002-add-allowed-models.js`
-- `src/app/api/models/available/route.js`
-- `tests/unit/allowed-models-backend.test.js`, `tests/unit/chat-allowed-models-capacity.test.js`
-
-Catatan: filter `allowedModelsFilter` di seluruh ToolCard dashboard (Claude, Codex, Hermes, Cowork, dll.) juga dihapus — seleksi model di dashboard kini sepenuhnya mengikuti perilaku upstream.
-### 2. Test All Models (Sequential Provider Model Testing)
+### 1. Test All Models (Sequential Provider Model Testing)
 
 **Status:** ✅ Implemented
 
@@ -63,7 +26,7 @@ Tombol "Test All" pada halaman Provider Detail untuk mengetes semua model secara
 
 ---
 
-### 3. Quota Auto-Ping untuk Antigravity
+### 2. Quota Auto-Ping untuk Antigravity
 
 **Status:** ✅ Implemented
 
@@ -119,15 +82,6 @@ Jika compatible provider sudah mempunyai `customModels` di 9Router, endpoint `/v
 
 ---
 
-### 4. Disabled Model Filtering dengan Provider ID Fallback (Kiro)
-
-**Status:** ✅ Implemented
-
-Filter disabled model memeriksa `outputAlias`, `staticAlias`, dan `providerId`, sehingga perbedaan alias Kiro (`kr`) dan ID provider (`kiro`) tidak lagi menyebabkan model disabled bocor ke `/v1/models`.
-
-#### File yang Dimodifikasi
-
-`src/app/api/v1/models/route.js`
 
 ---
 
@@ -161,23 +115,13 @@ Fitur **Quota Auto-Ping** tidak terpengaruh: auto-ping membaca `getAntigravityUs
 
 ---
 
-### 3. Pattern `allowedModels` yang menjadi stale
-
-Upstream v0.5.69 menghapus beberapa model ID: `glm-5.0-turbo`, `minimax-m2.7`, `kimi-k2.5`, `hy3-preview`, `hy3-x`, `hy4-preview-x`, `deepseek-v3-2-volc` (codebuddy-cn), serta `qmodel_preview`, `gm51model` (qoder). Pada upstream v0.5.75, `deepseek-v4-flash` juga digantikan oleh `deepseek-v4.1-flash` (codebuddy-cn & opencode-go).
-
-API Key yang menyimpan pattern ke model-model tersebut akan menampilkan label **"Model unavailable"** — ini perilaku by-design dari _Unavailable Pattern Marker_, bukan regresi. Pattern lama tetap tersimpan agar tidak ada data hilang.
 
 ---
 
-### 4. Antigravity weekly quota tracking (upstream v0.5.75)
-
-Upstream v0.5.75 menambahkan pelacakan kuota mingguan Antigravity (`gemini_weekly`, `claude_gpt_weekly`) di dashboard usage melalui `open-sse/services/usage/antigravity-weekly.js` dan `ProviderLimits/utils.js`.
-
-Fitur **Quota Auto-Ping** tetap berjalan normal tanpa konflik: auto-ping beroperasi langsung pada query status sesi server menggunakan target key `gemini-3-flash-agent` (reset rolling 24 jam / sesi sliding), independen dari perhitungan ringkasan mingguan UI.
 
 ---
 
-### 5. Live Catalog Cline & ClinePass di `ModelSelectModal.js` (upstream v0.5.75)
+### 3. Live Catalog Cline & ClinePass di `ModelSelectModal.js` (upstream v0.5.75)
 
 Upstream v0.5.75 menambahkan live model fetcher untuk provider `cline` dan `clinepass` via `useLiveProviderModels`.
 
@@ -185,23 +129,13 @@ Integrasi custom pada `src/shared/components/ModelSelectModal.js` diselaraskan a
 
 ---
 
-### 6. Dynamic CLI Tools Config via `GenericCliToolCard.js` (upstream v0.5.85 - v0.5.91)
-
-Upstream menambahkan `GenericCliToolCard.js` untuk konfigurasi dinamis CLI tools baru (Pi, OMP, Crush, ForgeCode, Smelt, CodeWhale).
-
-Fitur **Allowed Model per API Key** diselaraskan ke dalam `GenericCliToolCard.js` dengan menyuntikkan `isModelAllowed`, reactive `useEffect` model filtering (Option A - Strict reset), serta passing prop `allowedModelsFilter` ke `ModelSelectModal`, sehingga model yang dipilih pada CLI tools baru otomatis dibatasi oleh API Key yang aktif.
 
 ---
 
-### 7. Multi-Profile Codex CLI & Multi-Role Hermes Config (upstream v0.5.91)
-
-Upstream v0.5.91 menambahkan dukungan multiple model profiles pada Codex CLI (`CodexToolCard.js`) serta slot multi-role pada Hermes Agent (`HermesToolCard.js`).
-
-Custom model restriction (`allowedModelsFilter`) telah diselaraskan ke modal pemilihan profil Codex (`profileModalOpen`) dan modal role Hermes agar pemilihan model tetap terkontrol dan konsisten.
 
 ---
 
-### 8. Dukungan Provider Baru (upstream v0.5.79 - v0.5.91)
+### 4. Dukungan Provider Baru (upstream v0.5.79 - v0.5.91)
 
 Upstream v0.5.79 hingga v0.5.91 menambahkan beberapa provider baru: `qoder-cn` (Qoder CN), `tokenharbor` (Token Harbor), `opencode-zen` (OpenCode Zen PAYG), `xiaomi-mimo` (server-assisted desktop login), agregator OpenAI-compatible (`dahl`, `atria`, `agnes`, `bai`), dan lane `System One`.
 
@@ -209,15 +143,10 @@ Semua provider ini langsung terintegrasi secara mulus ke visual model picker `Du
 
 ---
 
-### 9. `requestedModel` di `handleSingleModelChat` (upstream v0.5.95)
-
-Upstream v0.5.95 menambahkan parameter `requestedModel` (posisi ke-6) pada `handleSingleModelChat` di `src/sse/handlers/chat.js` untuk meneruskan context marker `[1m]` milik Claude Code ke `getProviderCredentials`.
-
-Parameter custom `keyRecord` (Allowed Model per API Key) digeser ke posisi ke-7, dan seluruh 5 call site internal disesuaikan (`apiKey, null, keyRecord` untuk jalur combo/adapter/fusion). Kedua mekanisme berjalan berdampingan tanpa konflik.
 
 ---
 
-### 10. Live Catalog Zed di `ModelSelectModal.js` (upstream v0.5.95)
+### 5. Live Catalog Zed di `ModelSelectModal.js` (upstream v0.5.95)
 
 Upstream v0.5.95 menambahkan live model fetcher untuk provider `zed` via `useLiveProviderModels`.
 
@@ -225,15 +154,10 @@ Sama seperti integrasi Cline/ClinePass (lihat poin 5), hook `zedModels` diselara
 
 ---
 
-### 11. Filter `hidden` Provider di Usage Stats (upstream v0.5.95)
-
-Upstream v0.5.95 menambahkan filter `!p.hidden` pada daftar noAuth provider di `UsageStats.js` (exclude hidden providers dari usage stats).
-
-Digabungkan dengan filter custom `!disabledNoAuth.has(p.id)` (fitur Toggle Disable/Enable noAuth) — kedua kondisi kini aktif bersamaan.
 
 ---
 
-### 12. Fix Codex refresh-token reuse pada auto-ping (upstream v0.5.95)
+### 6. Fix Codex refresh-token reuse pada auto-ping (upstream v0.5.95)
 
 Upstream v0.5.95 memperbaiki bug refresh-token reuse Codex (`0bc7f86e`) yang dapat mengeluarkan akun saat auto-ping.
 
@@ -241,25 +165,10 @@ Fitur **Quota Auto-Ping** diuntungkan oleh fix ini: ping Codex (`gpt-5.5` tiny r
 
 ---
 
-### 13. Upstream Per-Key Access Control menggantikan Allowed Models custom (upstream v0.5.99)
-
-Upstream v0.5.99 (`d8c585fb`) menambahkan **per-API-key access control** via kolom `accessRestricted`/`accessAllow` (schema v2): key restricted hanya boleh memanggil combo/model yang terdaftar (exact match, resolved identity, deny-by-default).
-
-Awalnya Kiti jalankan paralel (intersection, request harus lolos kedua gate). Sejak migrasi v0.5.99, **sistem custom dihapus penuh** dan upstream access control menjadi satu-satunya mekanisme per-key restriction (lihat poin 1):
-
-| Titik gate | Implementasi upstream |
-|-------|-------------|
-| chat & semua handler `/v1/*` | `enforceKeyAccess` / `enforceKeyAccessResolved` / `enforceKeyAccessProvider` |
-| Combo + adapter models | `filterAdapterModels` |
-| `GET /v1/models`, `/v1/models/{kind}` | `filterModelsListForKey` |
-
-`apiKeysRepo.js` menyimpan kedua kolom sekaligus (`allowedModels` tetap, plus `accessRestricted`/`accessAllow`); lazy migration `ALTER TABLE` dipertahankan. UI Endpoint page kini menampilkan `KeyAccessControls` upstream **dan** badge `All N Models` custom berdampingan. `POST/PUT /api/keys` menerima `allowedModels` maupun `access`.
-
-Key unrestricted di kedua sistem berperilaku sama seperti sebelumnya (backward compatible penuh).
 
 ---
 
-### 14. Interaksi lainnya (upstream v0.5.99)
+### 7. Interaksi lainnya (upstream v0.5.99)
 
 * **Hermes per-profile config** (`a9c9f683`): tombol "Apply to All Profiles" upstream digabung dengan guard custom `hermesStatus.installed` dan reset `allowedModelsFilter` tetap aktif pada modal multi-role.
 * **AWS Bedrock** (`a9d0ad26`): validasi API key provider kini menerima `apiKeyOptionalWith` (substitusi `profile`); digabung dengan pengecualian custom noAuth (`!isFreeProvider && !hasApiKeySubstitute`).
@@ -268,7 +177,7 @@ Key unrestricted di kedua sistem berperilaku sama seperti sebelumnya (backward c
 
 ---
 
-### 15. Auto-Ping Anchored Schedule + Antigravity (upstream v0.5.104)
+### 8. Auto-Ping Anchored Schedule + Antigravity (upstream v0.5.104)
 
 Upstream v0.5.104 menambahkan **anchored auto-ping schedule** (`be51142b`, `28d40159`): ping di jam tetap per hari berbasis timezone lokal, dengan modul baru `quotaPingSchedule.js` (`getDuePingSlot`, `normalizePingSchedule`), state `schedules` per-connection di settings, dan modal UI `AutoPingScheduleModal`.
 
@@ -278,13 +187,13 @@ Integrasi dengan fitur **Quota Auto-Ping Antigravity** custom:
 - `ProviderLimits/index.js`: struktur state baru `autoPingConfigs` (connections + schedules) diperluas dengan provider `antigravity`.
 - Suite test upstream (anchored schedule) berjalan berdampingan dengan test Antigravity custom.
 
-### 16. Eksposur noAuth providers di `/v1/models` (upstream v0.5.104)
+### 9. Eksposur noAuth providers di `/v1/models` (upstream v0.5.104)
 
 Upstream menambahkan blok yang otomatis memasukkan semua provider noAuth free ke `activeConnectionByProvider` **tanpa pengecekan disabled** (`a8f63f4d`). Ini akan membocorkan provider noAuth yang dinonaktifkan lewat fitur custom **Toggle Disable/Enable noAuth**.
 
 Rekonsiliasi: jalur utama (`dbAvailable`) tetap memakai cek `disabledNoAuthProviders` custom; blok upstream dipindah ke cabang `else` (fallback saat DB tidak tersedia).
 
-### 17. Interaksi lainnya (upstream v0.5.104)
+### 10. Interaksi lainnya (upstream v0.5.104)
 
 * **ModelSelectModal live-fetch** (upstream): koneksi di-fetch live saat modal dibuka (`fetchedConnections` → `effectiveConnections`); filter custom "SQLite `0` = inactive" diterapkan pada `effectiveConnections`.
 * **Hermes audio transcription / STT** (`d6431f8b`): fitur baru upstream (audioEnabled + sttModel); tombol Apply/Reset dibungkus guard custom `hermesStatus.installed` agar Manual Config tetap tersedia saat CLI tidak terinstall.
@@ -292,7 +201,7 @@ Rekonsiliasi: jalur utama (`dbAvailable`) tetap memakai cek `disabledNoAuthProvi
 
 ---
 
-### 18. Merge bersih (upstream v0.5.109)
+### 11. Merge bersih (upstream v0.5.109)
 
 Merge v0.5.104 → v0.5.109 berjalan **tanpa konflik sama sekali**. Seluruh fitur custom (Test All, Auto-Ping Antigravity, noAuth toggle, Kiro fallback, dynamic fetch suppression, cURL section, guard `installed` pada ToolCards) tetap utuh — verifikasi 13/13 keep-checks lolos, 15 file JSX tervalidasi via esbuild.
 
@@ -300,7 +209,7 @@ Fitur upstream baru yang tidak bersinggungan dengan custom: Smart Router (System
 
 ---
 
-### 19. Merge bersih (upstream v0.5.112)
+### 12. Merge bersih (upstream v0.5.112)
 
 Merge v0.5.109 → v0.5.112 kembali berjalan **tanpa konflik**. Seluruh fitur custom tetap utuh — verifikasi 17/17 keep-checks lolos, 86 file JS tervalidasi esbuild (JSX-aware).
 
@@ -308,7 +217,7 @@ Fitur upstream baru: MiniMax Code Desktop Lease (named-pipe broker), provider Na
 
 ---
 
-### 20. Merge bersih (upstream v0.5.116)
+### 13. Merge bersih (upstream v0.5.116)
 
 Merge v0.5.112 → v0.5.116 berjalan **tanpa konflik**. Seluruh fitur custom tetap utuh — verifikasi 16/16 keep-checks lolos, 91 file JS tervalidasi (esbuild untuk JSX, `node --check` untuk sisanya).
 
@@ -316,7 +225,7 @@ Fitur upstream baru: Gemini 4 Argon quota terpisah di dashboard, GPT Image 2.6, 
 
 ---
 
-### 21. Auto-Ping catching-up + Antigravity (upstream v0.5.119)
+### 14. Auto-Ping catching-up + Antigravity (upstream v0.5.119)
 
 Upstream menambahkan `catchingUpReset` di `quotaAutoPing.js` (`ce1e0c3c`): deadline yang terlewat antar-tick disimpan ulang ke `resetCache` agar cooldown kegagalan tidak membuang siklus ping.
 
@@ -326,7 +235,7 @@ Catatan: rilis upstream diberi tag **v0.5.119**, tetapi `package.json` upstream 
 
 ---
 
-### 22. Merge bersih (upstream v0.5.123)
+### 15. Merge bersih (upstream v0.5.123)
 
 Merge v0.5.119 → v0.5.123 berjalan **tanpa konflik**. Seluruh fitur custom tetap utuh — verifikasi 18/18 keep-checks lolos, 142 file JS tervalidasi (esbuild untuk JSX, `node --check` untuk sisanya).
 
@@ -336,7 +245,7 @@ Catatan tag: upstream me-*force-move* tag `v0.5.119` ke commit "Bump version" (`
 
 ---
 
-### 23. Video input end-to-end (custom, belum ada di upstream v0.5.123)
+### 16. Video input end-to-end (custom, belum ada di upstream v0.5.123)
 
 Upstream hanya mendeteksi video tanpa pernah meneruskannya: satu-satunya referensi `video_url`/`input_video` di seluruh tree adalah pendeteksi kapabilitas di `open-sse/services/combo.js:145`. Akibatnya semua jalur video gagal diam-diam — `video_url` dibuang `filterToOpenAIFormat`, `input_file` (Files API `file_id`) di-strip sebagai `pdf`, dan blok video jatuh ke fallback "serialize as text" yang bikin model ngarang (terbukti live: GLM-5.3 dan Meta menjawab deskripsi video yang salah dari prompt 24 MB). Issue upstream #3962 mengonfirmasi pola yang sama di provider lain ("9router silently drops the video_url part").
 
@@ -361,16 +270,11 @@ Catatan: klaim `videoInput:true` untuk varian `inf/*` tidak akurat — InferHub 
 
 ---
 
-### 24. UX restrict access per key (custom, menimpa komponen upstream)
+### 17. UX restrict access per key — guard fork tersisa di draft-switch (sejak v0.6.3 versi upstream yang aktif)
 
-`KeyAccessControls.js` (upstream) dirombak tanpa mengubah API/engine:
+Sejak upstream v0.6.3 (`44296e78`), editor API key upstream beroperasi dengan **draft state**: `KeyAccessControls.js` memakai segmented control All/Selected + satu tombol Save (`keyEditPatch` di `keyAccessDraft.js`), dan `EndpointPageClient.js` menyimpan nama/note/limits/access dalam satu PUT. Seluruh lapisan optimistic-save fork lama (badge status, `pendingRestrict`, konfirmasi dua arah, chip collapse, rollback) **tidak lagi dirawat** — lihat riwayatnya di poin 25 (v0.6.1) dan poin 27 (v0.6.3).
 
-- Panel per key dengan badge status selalu terlihat: *All models allowed* / *Restricted · N allowed* / *Restricted · nothing allowed*.
-- Menyalakan "Restrict access" langsung membuka picker (tanpa dialog konfirmasi); key baru disimpan sebagai restricted setelah entri pertama dipilih, jadi tidak pernah terkunci total tanpa sengaja.
-- Konfirmasi dipindah ke arah sebaliknya: melepas batasan saat daftar berisi entri (daftar akan dikosongkan).
-- Simpan optimistic dan berurutan, dengan spinner, pesan error inline, dan rollback saat gagal (`handleUpdateKeyAccess` kini mengembalikan pesan error, bukan hanya `console.log`).
-- Bug fix: "select all/deselect all" di picker kini memakai `onSelectBatch`/`onDeselectBatch` (sebelumnya hanya satu entri yang tersimpan karena state basi + PUT berulang).
-- Chip dilipat setelah 8 entri (`+N more`); batas 200 entri dicek di klien.
+Yang masih milik fork hanyalah safeguard di segmented switch: `allow: access.allow` ditulis eksplisit saat scope berpindah, sehingga beralih kembali ke "All models" tidak pernah menghancurkan allow-list di draft, dan tidak ada jalur yang bisa meninggalkan key `restricted` tapi kosong.
 
 #### File yang Dimodifikasi
 
@@ -378,7 +282,7 @@ Catatan: klaim `videoInput:true` untuk varian `inf/*` tidak akurat — InferHub 
 
 ---
 
-### 25. Flag `REQUEST_DETAILS_REDACT` untuk panel Request Details (custom)
+### 18. Flag `REQUEST_DETAILS_REDACT` untuk panel Request Details (custom)
 
 Upstream (`8a527fec`) mengganti `request`/`providerRequest`/`providerResponse`/`response` di `/api/usage/request-details` dengan `{ redacted: true }` tanpa opsi untuk mematikannya. Patch ini menambah env flag:
 
@@ -393,7 +297,7 @@ Upstream (`8a527fec`) mengganti `request`/`providerRequest`/`providerResponse`/`
 
 ---
 
-### 26. Merge bersih (upstream v0.5.128)
+### 19. Merge bersih (upstream v0.5.128)
 
 Merge v0.5.123 → v0.5.128 berjalan **tanpa konflik**. Seluruh fitur custom tetap utuh — verifikasi 21/21 keep-checks lolos (18 fitur noAuth/TestAll/AutoPing/keyAccess + 3 patch custom: redaction flag, redaction helper, passthrough live catalog), 125 file JS tervalidasi (esbuild untuk JSX, `node --check` untuk sisanya).
 
@@ -401,7 +305,7 @@ Fitur upstream baru: Reconnect untuk refresh koneksi OAuth in-place, filter pyte
 
 ---
 
-### 27. Flag vision/video/file untuk GLM-5.4 (custom, diajukan ke upstream #5995)
+### 20. Flag vision/video/file untuk GLM-5.4 (custom, diajukan ke upstream #5995)
 
 Pola `*glm-5.4*` upstream (commit `25ec5b68`) hanya mendeklarasikan reasoning/thinking — tanpa `vision`/`videoInput`/`pdf`. Akibatnya `stripUnsupportedModalities` membuang `image_url`/`video_url` sebelum request diteruskan ke InferHub, dan request multimodal gagal diam-diam.
 
@@ -417,13 +321,13 @@ Upstream PR: [decolua/9router#5995](https://github.com/decolua/9router/pull/5995
 
 ---
 
-### 28. Manual Config tanpa CLI terinstall (guard `installed` dilonggarkan)
+### 21. Manual Config tanpa CLI terinstall (guard `installed` dilonggarkan)
 
 ToolCard upstream hanya membuka panel konfigurasi bila `status?.installed` — di server/VPS (mis. `tencentvps1`) yang CLI-nya tidak terinstall lokal, panel Manual Config ikut terkunci padahal user justru butuh generate file settings untuk endpoint remote.
 
 Patch custom: syarat render panel dilonggarkan dari `status?.installed` menjadi `status` (status object tetap ada meski `installed:false`), sedangkan aksi tulis-ke-disk (`Apply`, `Reset`, `clearActiveModel`, tampilan "Current configured") tetap diguard `status.installed`. Hasilnya: endpoint selector + model picker + Manual Config modal selalu bisa dibuka; tombol yang menulis file lokal hanya aktif bila CLI benar-benar terinstall.
 
-**Status: dipensiunkan di merge v0.6.1 (lihat poin 32)** — upstream kini mengirim pola yang sama (banner "not detected" + tombol Manual Config), jadi guard longgar milik fork tidak dirawat lagi. Catatan di bawah adalah riwayat implementasi.
+**Status: dipensiunkan di merge v0.6.1 (lihat poin 25)** — upstream kini mengirim pola yang sama (banner "not detected" + tombol Manual Config), jadi guard longgar milik fork tidak dirawat lagi. Catatan di bawah adalah riwayat implementasi.
 
 Berlaku konsisten di ±10 card: `ClaudeToolCard`, `CodexToolCard`, `OpenCodeToolCard` (+ rapihan wording + hapus install guide inline yang duplikat modal), `HermesToolCard` (Apply/Reset dibungkus `hermesStatus.installed`), `ClineToolCard`, `CoworkToolCard`, `KiloToolCard`, `DroidToolCard`, `JcodeToolCard`, `OpenClawToolCard`, `DeepSeekTuiToolCard`, `CopilotToolCard`.
 
@@ -433,7 +337,7 @@ Berlaku konsisten di ±10 card: `ClaudeToolCard`, `CodexToolCard`, `OpenCodeTool
 
 ---
 
-### 29. Peningkatan kecil UX dashboard (custom)
+### 22. Peningkatan kecil UX dashboard (custom)
 
 - **`ApiKeySelect.js`** — label opsi key menjadi `name (key)` bila key punya nama, sehingga key mudah dibedakan tanpa menghafal prefix. **Dipensiunkan v0.6.1**: upstream menulis ulang komponen ini menjadi modal picker yang sudah menampilkan `nama · key tersamarkan`.
 - **`BaseUrlSelect.js`** — opsi `current` (origin window aktif, label "Current Network") agar dashboard yang dibuka via LAN/tunnel/Tailscale langsung menunjuk endpoint yang benar; fallback `currentUrl || value` saat normalisasi. **Dipertahankan v0.6.1** meski upstream menulis ulang komponen jadi modal picker: opsi `current` di-inject ulang di dalam `buildOptions()`.
@@ -446,23 +350,23 @@ Berlaku konsisten di ±10 card: `ClaudeToolCard`, `CodexToolCard`, `OpenCodeTool
 
 ---
 
-### 30. Tooling & infra pendukung (sekali-pakai / test)
+### 23. Tooling & infra pendukung (sekali-pakai / test)
 
-- **`scripts/migrate-allowed-models-to-access.mjs`** — migrasi data satu-kali (v0.5.99): konversi pola wildcard `allowedModels` custom menjadi upstream `accessRestricted`/`accessAllow` (exact list dari `/v1/models` live). Idempotent, jalan di VPS dengan plain node. Dipakai saat migrasi key `Fandy` (lihat poin 1).
+- **`scripts/migrate-allowed-models-to-access.mjs`** — migrasi data satu-kali (v0.5.99): konversi pola wildcard `allowedModels` custom menjadi upstream `accessRestricted`/`accessAllow` (exact list dari `/v1/models` live). Idempotent, jalan di VPS dengan plain node. Dipakai saat migrasi key `Fandy` (lihat Custom Features poin 1).
 - **`add_prop.py`** — injeksi massal `allowedModelsFilter={allowedModelsFilter}` ke semua `ModelSelectModal` di ToolCard (dipakai saat fitur Allowed Model per API Key masih custom, sebelum dihapus di v0.5.99).
 - **`fix_cards.py`** — injeksi massal pola Option A (strict reset + `isModelAllowed`) ke 11 ToolCard (era yang sama dengan `add_prop.py`; keduanya arsip historis, fitur terkait sudah diganti upstream access control).
 - **`src/lib/db/driver.js` + `src/lib/localDb.js`** — export `closeAdapter()` agar test (`model-routing.test.js`) bisa menutup koneksi SQLite antar-case tanpa handle bocor.
-- **`src/shared/components/FontsLoadedEffect.js`** (baru) — tambah class `fonts-loaded` setelah `document.fonts.ready` agar tidak ada flash font saat dashboard dimuat.
+- **`src/shared/components/FontsLoadedEffect.js`** (baru) — tambah class `fonts-loaded` setelah `document.fonts.ready` agar tidak ada flash font saat dashboard dimuat. **Catatan:** upstream `layout.js:47` sudah menyuntikkan script `fonts-loaded` yang sama, jadi komponen ini kini redundan — file-nya masih ada di fork tapi tidak diimpor di mana pun (dead code, aman dihapus kapan saja).
 - **`tests/__baseline__/`** — `current.json` + `verify-no-regression.mjs` diperbarui mengikuti perubahan di atas.
-- **`README.md` / `.env.example` / `start.sh` / `cli/cli.js` / `scripts/translate-readme.js`** — badge/link fork di README, dokumentasi env untuk flag redaction (lihat poin 25), selebihnya mode-only/no-op.
+- **`README.md` / `.env.example` / `start.sh` / `cli/cli.js` / `scripts/translate-readme.js`** — badge/link fork di README, dokumentasi env untuk flag redaction (lihat poin 18), selebihnya mode-only/no-op.
 
 ---
 
-### 31. Merge (upstream v0.5.131) — patch GLM-5.4 resmi masuk upstream
+### 24. Merge (upstream v0.5.131) — patch GLM-5.4 resmi masuk upstream
 
-Merge v0.5.128 → v0.5.131. **Satu konflik**, di `open-sse/providers/capabilities.js`: patch custom `73ddadfa` (poin 27) dan commit upstream `1c6051a9` menambahkan baris `*glm-5.4*` yang **identik** (`vision:true, videoInput:true, pdf:true`), hanya komentar yang berbeda. Diselesaikan dengan mengambil komentar versi upstream (kanonik) + catatan bahwa patch ini berasal dari fork. Fitur tidak berubah sedikit pun.
+Merge v0.5.128 → v0.5.131. **Satu konflik**, di `open-sse/providers/capabilities.js`: patch custom `73ddadfa` (poin 20) dan commit upstream `1c6051a9` menambahkan baris `*glm-5.4*` yang **identik** (`vision:true, videoInput:true, pdf:true`), hanya komentar yang berbeda. Diselesaikan dengan mengambil komentar versi upstream (kanonik) + catatan bahwa patch ini berasal dari fork. Fitur tidak berubah sedikit pun.
 
-Artinya **PR #5995 sudah di-merge upstream** — poin 27 kini sepenuhnya milik upstream dan tidak perlu dirawat lagi di fork.
+Artinya **PR #5995 sudah di-merge upstream** — poin 20 kini sepenuhnya milik upstream dan tidak perlu dirawat lagi di fork.
 
 Fitur upstream baru: Grok speech synthesis & file transcription (xAI), provider web search **Desearch**, GLM-5.4 image/video/document resmi, custom model menampilkan caps yang dideklarasikan user di picker bertipe, fallback back-off untuk wording quota baru, cap keep-alive + replay socket basi di proxy dispatcher, fix STT Gemini Live wire protocol, fix Tailscale `pgrep` self-match.
 
@@ -470,7 +374,7 @@ Verifikasi: 22/22 keep-checks lolos (termasuk GLM-5.4 multimodal), 69 file JS va
 
 ---
 
-### 32. Merge (upstream v0.6.1) — upstream menyerap fitur Manual Config, KeyAccessControls tetap milik fork
+### 25. Merge (upstream v0.6.1) — upstream menyerap fitur Manual Config, KeyAccessControls tetap milik fork
 
 Merge v0.5.131 → v0.6.1 (30 commit upstream). **16 file konflik**, hampir semuanya berasal dari restyle "liquid glass" upstream di dashboard CLI-tools + endpoint.
 
@@ -491,7 +395,7 @@ Merge v0.5.131 → v0.6.1 (30 commit upstream). **16 file konflik**, hampir semu
 
 ---
 
-### 33. Merge (upstream v0.6.2) — merge bersih, tidak ada fitur fork yang tersentuh
+### 26. Merge (upstream v0.6.2) — merge bersih, tidak ada fitur fork yang tersentuh
 
 Merge v0.6.1 → v0.6.2 (17 commit upstream, 82 file, +3772/−220, 16 file baru). **Nol konflik.** Hanya 2 file yang tersentuh kedua sisi (`providers/[id]/page.js`, `ProviderLimits/index.js`) dan keduanya auto-merge bersih dengan delta fork utuh: konvensi `conn.isActive !== false && conn.isActive !== 0` pada tombol Import Qoder, dan entri `antigravity: "antigravityAutoPing"` di `AUTO_PING_SETTINGS_KEYS` + `AUTO_PING_TOOLTIPS` + state `autoPingConfigs`.
 
@@ -503,7 +407,7 @@ Merge v0.6.1 → v0.6.2 (17 commit upstream, 82 file, +3772/−220, 16 file baru
 
 ---
 
-### 34. Merge (upstream v0.6.3) — editor key jadi draft-state upstream, satu guard fork tersisa di switch scope
+### 27. Merge (upstream v0.6.3) — editor key jadi draft-state upstream, satu guard fork tersisa di switch scope
 
 Merge v0.6.2 → v0.6.3 (11 commit upstream, 67 file, +2198/−1064). **5 file konflik.** Commit terbesarnya `44296e78 feat(endpoint): simplify API key editor and model access controls` menulis ulang editor API key di sekitar **draft state**: file baru `keyAccessDraft.js` (`updateSelection`, `keyEditPatch`), `KeyAccessControls.js` diganti segmented control All/Selected + satu tombol Save, ditambah `KeyAccessSummary` (label ringkas di baris key) dan `KeyEditor.module.css`, dan `EndpointPageClient.js` menyimpan nama/note/limits/access dalam **satu PUT** (`handleSaveKeyEdit` + `keyEditPatch`) — tidak ada lagi PATCH per-perubahan.
 
