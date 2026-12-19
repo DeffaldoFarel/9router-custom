@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { DefaultExecutor } from "./default.js";
 import { resolveSessionId } from "../utils/sessionManager.js";
-import { isMuseSparkModel, isOpencodeFreeTierModel } from "../providers/models/helpers.js";
+import { isMuseResponsesModel, isOpencodeFreeTierModel } from "../providers/models/helpers.js";
 import {
   normalizeResponsesInput,
   clampResponsesCallId,
@@ -167,7 +167,7 @@ function baseModelId(model) {
 }
 
 function isResponsesModel(model) {
-  return isMuseSparkModel(baseModelId(model));
+  return isMuseResponsesModel(baseModelId(model));
 }
 
 // Flatten Chat Completions tool declarations into the Responses flat shape and

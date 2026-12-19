@@ -28,6 +28,23 @@ export function isMuseSparkModel(modelId) {
   return /^muse[-_]?spark(?:$|[-_:.\s])/i.test(base);
 }
 
+// Muse Ember (e.g. "muse-ember-1.1") is served by the Responses API on the
+// OpenCode lanes: /chat/completions rejects `video_url`
+// ("content type video_url is not portable") and the /responses endpoint
+// accepts `input_video` for video input (probed live 2026-12-19 on
+// opencode-go: HTTP 200, correct transcript; /chat/completions HTTP 400).
+// Same lane as Muse Spark, so the shared predicate below covers both.
+export function isMuseEmberModel(modelId) {
+  if (!modelId || typeof modelId !== "string") return false;
+  const clean = modelId.replace(/\([^()]+\)\s*$/, "").trim();
+  const base = clean.includes("/") ? clean.split("/").pop() : clean;
+  return /^muse[-_]?ember(?:$|[-_:.\s])/i.test(base);
+}
+
+export function isMuseResponsesModel(modelId) {
+  return isMuseSparkModel(modelId) || isMuseEmberModel(modelId);
+}
+
 // "model(level)" is a 9router thinking override; strip before matching.
 // Accepts both bare ids ("deepseek-v4-pro(max)") and provider-prefixed ones.
 export function isDeepSeekModel(modelId) {
@@ -53,7 +70,7 @@ export function isOpencodeFreeTierModel(modelId) {
 // /responses (gpt/grok/muse-spark), /messages (minimax/qwen), /chat/completions (rest).
 // Curated registry entries always win; this is the unknown-id fallback only.
 const OPENCODE_FAMILIES = [
-  { match: /^(grok|gpt|muse[-_]?spark)/i, supportedFormats: [FORMATS.OPENAI_RESPONSES], targetFormat: FORMATS.OPENAI_RESPONSES },
+  { match: /^(grok|gpt|muse[-_]?(?:spark|ember))/i, supportedFormats: [FORMATS.OPENAI_RESPONSES], targetFormat: FORMATS.OPENAI_RESPONSES },
   { match: /^deepseek-v4-(pro|flash)/, supportedFormats: [FORMATS.OPENAI, FORMATS.CLAUDE, FORMATS.OPENAI_RESPONSES] },
   { match: /^(minimax|qwen)/, supportedFormats: [FORMATS.OPENAI, FORMATS.CLAUDE] },
   { match: /^claude-/i, supportedFormats: [FORMATS.CLAUDE] },

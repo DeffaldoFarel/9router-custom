@@ -426,6 +426,22 @@ Merge v0.6.2 → v0.6.3 (11 commit upstream, 67 file, +2198/−1064). **5 file k
 
 ---
 
+### 28. Muse Ember 1.1 masuk jalur Responses di OpenCode (custom, 19 Dec 2026)
+
+Model `muse-ember-1.1` (OpenCode Go, `ocg/muse-ember-1.1`) dilayani lewat `/inference/go/openai/v1/chat/completions` secara default, padahal endpoint itu menolak video: `messages[0].content[1].type: content type video_url is not portable` (HTTP 400). Jalur `/inference/go/openai/v1/responses` menerima `input_video` (data-URI) dan mengembalikan transkrip video yang benar — terbukti live 19 Dec 2026: HTTP 200, `"VIDEOCODE 4821" on a blue background`, lewat `/responses`; `/chat/completions` HTTP 400 untuk `video_url` (baik `video_url` maupun `video`/source block).
+
+Patch (8 file: 6 kode + 2 test):
+
+- `open-sse/providers/models/helpers.js` — helper `isMuseEmberModel()` + `isMuseResponsesModel()` (Spark ∪ Ember); family regex `OPENCODE_FAMILIES` jadi `muse[-_]?(?:spark|ember)`.
+- `open-sse/config/providerModels.js` — deteksi awal `isMuseResponsesModel()` untuk semua alias OpenCode (`oc`, `ocg`, `ocz`, ...).
+- `open-sse/providers/registry/opencode-go.js` — entri kurasi `muse-ember-1.1` dengan `targetFormat/supportedFormats: "openai-responses"` (entry kurasi selalu menang atas fallback kuburan; `supportedFormats` memaksa chatCore men-translate body sebelum memilih transport).
+- `open-sse/executors/opencode.js` (+free) & `open-sse/executors/opencode-zen.js` — ganti cek `isMuseSparkModel` → `isMuseResponsesModel` agar lane `/responses` juga dipilih untuk ember walau `runtimeTransport` basi.
+- `open-sse/translator/concerns/paramSupport.js` — drop `stop` untuk `muse-ember-1.1` **paid maupun `-free`** (endpoint Responses menolak `stop`: `unknown parameter \`stop\``, HTTP 400; sebelumnya aturan hanya untuk `-free`).
+- `tests/unit/opencode-go-models.test.js` — daftar model + 2 test baru (lane Responses untuk `muse-ember-1.1` dan bentuk `(high)`).
+- `tests/unit/opencode-go-session.test.js` — ekspektasi URL stop-sequence untuk `muse-ember-1.1*` kini `TRANSPORTS[2]` (`/openai/v1/responses`).
+
+Verifikasi: 5 file test terkait, **86/86 lulus** (`opencode-go-models`, `opencode-go-muse-spark-responses`, `opencode-go-session`, `opencode-go-transport-routing`, `opencode-zen-free-tier`). Catatan: `cmc/meta/muse-ember-1.1` tetap tanpa video — protokol CommandCode `/alpha/generate` hanya mengenal part `text | image | tool-call | tool-result` (lihat poin 23).
+
 ## Planned Features
 
 _Belum ada fitur lain yang direncanakan._

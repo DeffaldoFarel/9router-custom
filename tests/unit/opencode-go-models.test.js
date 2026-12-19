@@ -36,7 +36,7 @@ describe("OpenCode Go model catalog", () => {
       "qwen3.8-max", "qwen3.8-flash", "qwen3.7-max", "qwen3.7-plus", "qwen3.6-plus", "qwen3.5-plus",
       "hy4-preview", "hy3", "hy3-preview", "omen-alpha",
       "grok-4.7", "grok-4.6", "grok-4.5", "gpt-5.6-luna", "gpt-6-luna",
-      "muse-spark-1.2-contributor", "muse-spark-1.3-contributor",
+      "muse-spark-1.2-contributor", "muse-spark-1.3-contributor", "muse-ember-1.1",
       "claude-haiku-5-5", "jev-1.14",
     ]);
   });
@@ -63,6 +63,24 @@ describe("OpenCode Go family fallback (unknown/passthrough ids)", () => {
   it("curated entries win over the family regex", () => {
     expect(getModelSupportedFormats("opencode-go", "deepseek-flash")).toEqual(["openai"]);
     expect(getModelSupportedFormats("opencode-go", "deepseek-v4-pro")).toEqual(["openai", "claude", "openai-responses"]);
+  });
+});
+
+describe("Muse Ember 1.1 Responses lane", () => {
+  it("is registered responses-only so video_url reaches /responses as input_video", () => {
+    const entry = (PROVIDER_MODELS["opencode-go"] || []).find((m) => m.id === "muse-ember-1.1");
+    expect(entry).toBeDefined();
+    expect(entry.targetFormat).toBe("openai-responses");
+    expect(getModelSupportedFormats("opencode-go", "muse-ember-1.1")).toEqual(["openai-responses"]);
+    expect(getModelTargetFormat("ocg", "muse-ember-1.1")).toBe("openai-responses");
+    expect(pickTransport("opencode-go", "openai", "opencode-go", "muse-ember-1.1")).toBeNull();
+    expect(pickTransport("opencode-go", "openai-responses", "opencode-go", "muse-ember-1.1")?.baseUrl)
+      .toBe("https://opencode.ai/inference/go/openai/v1/responses");
+  });
+
+  it("also routes thinking-suffix forms to the Responses lane", () => {
+    expect(getModelSupportedFormats("opencode-go", "muse-ember-1.1(high)")).toEqual(["openai-responses"]);
+    expect(getModelTargetFormat("opencode-go", "muse-ember-1.1(high)")).toBe("openai-responses");
   });
 });
 

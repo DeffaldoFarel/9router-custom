@@ -91,6 +91,9 @@ export default {
     { id: "gpt-6-luna", name: "GPT 6 Luna", targetFormat: "openai-responses", supportedFormats: ["openai-responses"] },
     { id: "muse-spark-1.2-contributor", name: "Muse Spark 1.2 Contributor", targetFormat: "openai-responses", supportedFormats: ["openai-responses"] },
     { id: "muse-spark-1.3-contributor", name: "Muse Spark 1.3 Contributor", targetFormat: "openai-responses", supportedFormats: ["openai-responses"] },
+    // Muse Ember: /chat/completions rejects video_url ("content type video_url is not
+    // portable"); the /responses lane accepts input_video (probed live 2026-12-19).
+    { id: "muse-ember-1.1", name: "Muse Ember 1.1", targetFormat: "openai-responses", supportedFormats: ["openai-responses"] },
     // Served by /inference/go/anthropic/v1/messages only: /chat/completions answers
     // "ModelProtocolUnsupported". Declaring targetFormat lets clients on the OpenAI
     // wire translate to Claude and land on the matched transport (chatCore guard).
