@@ -442,6 +442,8 @@ Patch (8 file: 6 kode + 2 test):
 
 Verifikasi: 5 file test terkait, **86/86 lulus** (`opencode-go-models`, `opencode-go-muse-spark-responses`, `opencode-go-session`, `opencode-go-transport-routing`, `opencode-zen-free-tier`). Catatan: `cmc/meta/muse-ember-1.1` tetap tanpa video — protokol CommandCode `/alpha/generate` hanya mengenal part `text | image | tool-call | tool-result` (lihat poin 23).
 
+**Deploy blue-green (19 Dec 2026):** build `NEXT_DIST_DIR=.next-green` (BUILD_ID `AMXN7-cZ6No96BU4STBHN`) dijalankan sebagai green di port 20129 dan diverifikasi lokal — text `OK-EMBER`, image `KITI-TEST7391`, video `VIDEOCODE 4821` (plus `stop` ikut di-drop). Promosi: `.next` lama → `.next-blue`, `.next-green` → `.next`, `systemctl --user restart 9router.service`. Probe publik `https://9router.wekanz.id/v1/chat/completions` `ocg/muse-ember-1.1`: video `"VIDEOCODE 4821" on a blue background`; `/v1/models` `ocg/muse-ember-1.1` `videoInput: true`. Rollback tersedia di `.next-blue` (BUILD_ID `FdsKyuMsCsXU81lOAQ6OZ`).
+
 ## Planned Features
 
 _Belum ada fitur lain yang direncanakan._
